@@ -189,4 +189,5 @@
     <string name="settings_subscription_until">Abonnement tot %1$s</string>
     <string name="switch_on">Aan</string>
     <string name="switch_off">Uit</string>
+    <string name="watching_hold_hint">Houd OK ingedrukt om te verwijderen</string>
 </resources>

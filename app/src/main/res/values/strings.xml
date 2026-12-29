@@ -189,4 +189,5 @@
     <string name="settings_subscription_until">Subscription until %1$s</string>
     <string name="switch_on">On</string>
     <string name="switch_off">Off</string>
+    <string name="watching_hold_hint">Hold OK to remove</string>
 </resources>

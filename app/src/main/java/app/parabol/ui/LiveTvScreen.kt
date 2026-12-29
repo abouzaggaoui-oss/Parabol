@@ -805,6 +805,7 @@ private fun GuideRow(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) PillFill.copy(alpha = 0.55f) else Color.Transparent)
+            .holdOk(onLongClick, onClick)
             .combinedClickable(
                 interactionSource = source, indication = LocalIndication.current,
                 onLongClick = onLongClick, onClick = onClick
