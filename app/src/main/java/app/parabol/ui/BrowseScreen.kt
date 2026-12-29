@@ -1,17 +1,23 @@
 package app.parabol.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -19,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
+import app.parabol.data.TitleOrder
+import app.parabol.data.TitleYear
 
 enum class BrowseType { MOVIES, SERIES }
 
@@ -28,10 +36,18 @@ private data class BrowseItem(
     val name: String,
     val image: String?,
     val categoryId: String?,
-    val favoriteKey: String
-)
+    val favoriteKey: String,
+    /** What the provider says about the year, if anything. */
+    val dates: List<String?>
+) {
+    val year by lazy(LazyThreadSafetyMode.NONE) { TitleYear.of(name, *dates.toTypedArray()) }
+
+    /** The name, with the year when it is not in there yet. */
+    val nameWithYear get() = year?.takeIf { "$it" !in name }?.let { "$name ($it)" } ?: name
+}
 
 /** Movies and Series: the groups as chips with a poster grid underneath. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun BrowseScreen(
     vm: MainViewModel,
@@ -50,6 +66,7 @@ fun BrowseScreen(
     var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val firstItemFocus = remember { FocusRequester() }
     var focusItemsTick by remember { mutableIntStateOf(0) }
+    val orderFocus = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
     val categories = if (isMovies) vm.vodCategories else vm.seriesCategories
@@ -58,9 +75,9 @@ fun BrowseScreen(
     }
     val allItems = remember(vm.vodStreams, vm.seriesList, type) {
         if (isMovies) vm.vodStreams.map {
-            BrowseItem(it.streamId, it.name, it.streamIcon, it.categoryId, "vod:${it.streamId}")
+            BrowseItem(it.streamId, it.name, it.streamIcon, it.categoryId, "vod:${it.streamId}", listOf(it.year))
         } else vm.seriesList.map {
-            BrowseItem(it.seriesId, it.name, it.cover, it.categoryId, "series:${it.seriesId}")
+            BrowseItem(it.seriesId, it.name, it.cover, it.categoryId, "series:${it.seriesId}", listOf(it.year, it.releaseDate, it.releaseDate2))
         }
     }
     // distinctBy: some providers list the same title twice, and grid keys must be unique.
@@ -72,9 +89,11 @@ fun BrowseScreen(
         FAVORITES_GROUP -> favorites
         else -> itemsByGroup[selectedGroupId].orEmpty()
     }
-    val items = remember(groupItems, titleQuery) {
-        if (titleQuery.isBlank()) groupItems
-        else groupItems.filter { it.name.contains(titleQuery, ignoreCase = true) }
+    var order by remember { mutableStateOf(TitleOrder.of(vm.store.titleOrder)) }
+    val sorted = remember(groupItems, order) { order.sort(groupItems) { it.year } }
+    val items = remember(sorted, titleQuery) {
+        if (titleQuery.isBlank()) sorted
+        else sorted.filter { it.name.contains(titleQuery, ignoreCase = true) }
     }
     val groupTitle = when (selectedGroupId) {
         null -> ""
@@ -89,6 +108,14 @@ fun BrowseScreen(
             openedKey = null
             gridState.scrollToItem(0)
             shownGroupId = selectedGroupId
+        }
+    }
+    var shownOrder by rememberSaveable { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (shownOrder != order) {
+            openedKey = null
+            gridState.scrollToItem(0)
+            shownOrder = order
         }
     }
     LaunchedEffect(groups, favorites.isNotEmpty()) {
@@ -141,14 +168,21 @@ fun BrowseScreen(
                 searchHint = stringResource(R.string.search_titles),
                 edge = edge
             )
-            Row(Modifier.padding(start = edge, end = edge, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
-                Text(
-                    groupTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
-                )
-                Text(
-                    stringResource(R.string.count_titles, items.size), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp)
+            Row(Modifier.padding(start = edge, end = edge, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        groupTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        stringResource(R.string.count_titles, items.size), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+                Pill(
+                    onClick = { order = order.next; vm.store.titleOrder = order.name },
+                    icon = Icons.AutoMirrored.Filled.Sort, text = stringResource(order.label),
+                    contentDescription = stringResource(R.string.order_title), focusRequester = orderFocus
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -167,11 +201,15 @@ fun BrowseScreen(
                         contentPadding = PaddingValues(start = edge, end = edge, top = 12.dp, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Up from the first row always reaches the order button, also when it is far to the right.
+                            .focusProperties { exit = { if (it == FocusDirection.Up) orderFocus else FocusRequester.Default } }
+                            .focusGroup()
                     ) {
                         itemsIndexed(items, key = { _, item -> item.favoriteKey }) { index, item ->
                             PosterCard(
-                                title = item.name,
+                                title = if (order == TitleOrder.PROVIDER) item.name else item.nameWithYear,
                                 imageUrl = item.image,
                                 isFavorite = vm.isFavorite(item.favoriteKey),
                                 onToggleFavorite = { vm.toggleFavorite(item.favoriteKey) },

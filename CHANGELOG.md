@@ -1,5 +1,9 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.15.0
+
+- **Sorteren op jaar**: films en series staan binnen een groep met het nieuwste jaar vooraan. Met de knop boven de posters kies je oudste eerst of de volgorde van je aanbieder. Titels zonder bekend jaar staan achteraan.
+
 ## Nieuw in v2.14.0
 
 - **Nieuwe instellingenpagina**: op tv staan de onderwerpen links en de instellingen rechts; op de telefoon staat alles onder elkaar. Technische gegevens zijn ingeklapt.
