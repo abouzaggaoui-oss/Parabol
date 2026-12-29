@@ -11,4 +11,6 @@ object PlayerQueue {
 
     var items: List<Item> = emptyList()
     var startIndex: Int = 0
+    /** Ignore the place where the user stopped before. */
+    var fromStart: Boolean = false
 }

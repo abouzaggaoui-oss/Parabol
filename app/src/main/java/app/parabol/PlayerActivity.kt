@@ -33,6 +33,7 @@ import app.parabol.data.ContinueWatching
 import app.parabol.data.Store
 import app.parabol.player.PlaybackRetry
 import app.parabol.player.PlayerFactory
+import app.parabol.player.streamQuality
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -142,7 +143,8 @@ class PlayerActivity : ComponentActivity() {
                 .build()
         }
         // Resume where the user left off.
-        val startPosition = positions.getLong(resumeKey(queue[startIndex].url), C.TIME_UNSET)
+        val startPosition = if (PlayerQueue.fromStart) 0L
+            else positions.getLong(resumeKey(queue[startIndex].url), C.TIME_UNSET)
         exo.setMediaItems(mediaItems, startIndex, startPosition)
         exo.prepare()
         exo.playWhenReady = true
@@ -163,6 +165,18 @@ class PlayerActivity : ComponentActivity() {
         }
         titleView = title
         topBar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val quality = TextView(this).apply {
+            setTextColor(Color.parseColor("#CCFFFFFF"))
+            textSize = 14f
+            val space = (16 * resources.displayMetrics.density).toInt()
+            setPadding(space, 0, space, 0)
+        }
+        topBar.addView(quality)
+        exo.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                quality.text = exo.streamQuality()?.labels.orEmpty().joinToString("  ·  ")
+            }
+        })
         topBar.addView(Button(this).apply {
             text = getString(R.string.load_subtitles)
             setOnClickListener { subtitlePicker.launch(arrayOf("*/*")) }

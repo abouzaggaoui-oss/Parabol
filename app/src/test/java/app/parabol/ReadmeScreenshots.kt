@@ -24,7 +24,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import org.junit.Assert.assertEquals
@@ -60,7 +62,15 @@ import app.parabol.ui.LiveTvScreen
 import app.parabol.ui.LoginScreen
 import app.parabol.ui.SearchScreen
 import app.parabol.ui.SettingsScreen
+import app.parabol.data.Episode
+import app.parabol.data.MediaQuality
+import app.parabol.data.SeriesInfoDetail
+import app.parabol.data.SeriesInfoResponse
+import app.parabol.data.TitleInfo
 import app.parabol.ui.LocalArtworkOverride
+import app.parabol.ui.LocalLiveQualityPlaceholder
+import app.parabol.ui.MovieDetailScreen
+import app.parabol.ui.SeriesDetailScreen
 import app.parabol.ui.LocalLiveVideoPlaceholder
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -337,35 +347,153 @@ class ReadmeScreenshots {
         settle()
     }
 
+    /** On TV the remote's own microphone fills the text field, so there is no button to speak. */
     @Test
     @Config(qualifiers = TV)
-    fun remoteVoiceSearch() {
+    fun remoteSearch() {
         installSpeechRecognition()
         val vm = demoViewModel()
         val opened = mutableListOf<String>()
-        val press = withRemote("search-start") { SearchScreen(vm, onOpen = { opened += it }, onOpenSeries = { opened += "series $it" }, onBack = {}) }
+        val press = withRemote("search-start") {
+            SearchScreen(vm, onOpen = { opened += it }, onOpenMovie = { opened += "movie $it" }, onOpenSeries = { opened += "series $it" }, onBack = {})
+        }
         settle()
-        press(Key.DirectionCenter) // starts on the microphone button
-        answer("loemen drie", "zoek naar lumen drie")
+        compose.onAllNodesWithText("Spreek in").assertCountEquals(0)
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNode(hasSetTextAction()).performTextInput("lumen drie")
+        settle(); settle()
         compose.onRoot().captureRoboImage("build/tvscale/search-channel.png")
-        press(Key.DirectionCenter) // the first result has the focus
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
         assertEquals(listOf("live"), opened)
         assertEquals("Lumen 3", vm.resumeLiveSession!!.run { channels[index].name })
 
-        press(Key.DirectionUp) // back to the microphone
-        press(Key.DirectionCenter)
-        answer("kade")
-        compose.onRoot().captureRoboImage("build/tvscale/search-mixed.png")
+        compose.onNode(hasSetTextAction()).performTextReplacement("stad van glas")
+        settle(); settle()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
-        assertEquals("series 3006", opened.last())
+        assertEquals("movie 2001", opened.last())
+    }
+
+    // ---- Movie and series pages, picture and sound ----
+
+    private val movieDetails = TitleInfo(
+        plot = "Als de elektriciteit in de stad uitvalt, ontdekt glasblazer Noor dat haar ramen beelden van gisteren laten zien. Met haar broer zoekt ze uit wie de stad in het donker wil houden.",
+        genre = "Drama, Mysterie", year = "2024", minutes = 100, score = 7.8,
+        cast = "Noor de Wit, Bram Aerts, Lina Vos", director = "Eva Molenaar",
+        quality = MediaQuality(3840, 1608, "HDR", "eac3", 6)
+    )
+
+    private fun seriesDetails(): SeriesInfoResponse {
+        val part = { q: String -> com.google.gson.JsonParser.parseString(q) }
+        return SeriesInfoResponse(
+            SeriesInfoDetail(name = "Dossier Delta", plot = "Een rechercheteam in de Zeeuwse delta heropent oude zaken.", genre = part("\"Misdaad\""), releaseDate = part("\"2023-09-01\""), rating = part("\"8.1\"")),
+            mapOf("1" to (1..6).map {
+                Episode("$it", "Aflevering $it: Hoog water", "mkv", it, 1, info = part(
+                    """{"plot":"Bij eb komt een oude auto boven water.","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
+                ))
+            })
+        )
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteMovieDetail() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching, movie = 2001 to movieDetails)
+        val press = withRemote("movie-tv") { MovieDetailScreen(vm, 2001) {} }
+        press(Key.DirectionCenter)
+        assertEquals("vod:2001", PlayerQueue.items.single().watching!!.key)
+        assertEquals(false, PlayerQueue.fromStart)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(true, PlayerQueue.fromStart)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(false, vm.isFavorite("vod:2001"))
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneMovieDetail() {
+        val vm = demoViewModel()
+        Demo.apply(vm, movie = 2001 to movieDetails)
+        shoot("movie-phone", "build/tvscale") { MovieDetailScreen(vm, 2001) {} }
+    }
+
+    /** The provider gives nothing but the title: still a page that can be played. */
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun tvSmallMovieWithoutDetails() = shoot("movie-tv-bare", "build/tvscale") { MovieDetailScreen(demoViewModel(), 2003) {} }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteSeriesDetail() {
+        val vm = demoViewModel()
+        Demo.apply(vm, openSeries = seriesDetails())
+        val press = withRemote("series-tv") { SeriesDetailScreen(vm, 3002) {} }
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.onRoot().captureRoboImage("build/tvscale/series-tv-episode.png")
+        assertEquals(6, PlayerQueue.items.size)
+        assertEquals(1, PlayerQueue.startIndex)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneSeriesDetail() {
+        val vm = demoViewModel()
+        Demo.apply(vm, openSeries = seriesDetails())
+        shoot("series-phone", "build/tvscale") { SeriesDetailScreen(vm, 3002) {} }
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun tvLiveBanner() {
+        val vm = demoViewModel()
+        vm.resumeLiveSession = Demo.session("1", 0)
+        vm.resumeFullscreen = true
+        shoot("live-banner", "build/tvscale") {
+            CompositionLocalProvider(LocalLiveQualityPlaceholder provides MediaQuality(1920, 1080, audioCodec = "audio/ac3", channels = 6)) {
+                LiveTvScreen(vm, onOpen = {}, onOpenGuide = {})
+            }
+        }
+        compose.onNodeWithText("Full HD").assertExists()
+        compose.onNodeWithText("Dolby Digital 5.1").assertExists()
+    }
+
+    /** Back from a movie's page the remote is on that movie again, not at the top of the list. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteReturnsToOpenedMovie() {
+        val vm = demoViewModel()
+        val page = androidx.compose.runtime.mutableStateOf(false)
+        var id = 0
+        val press = withRemote("browse-return") {
+            val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (page.value) MovieDetailScreen(vm, id) {}
+            else holder.SaveableStateProvider("list") {
+                BrowseScreen(vm, BrowseType.MOVIES, onOpen = {}, onOpenTitle = { id = it; page.value = true }, initialGroupId = "m1")
+            }
+        }
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        settle()
+        val first = id
+        compose.runOnUiThread { page.value = false }
+        settle()
+        id = 0
+        press(Key.DirectionCenter)
+        assertEquals(first, id)
     }
 
     @Test
     @Config(qualifiers = PHONE)
     fun phoneVoiceSearch() {
         installSpeechRecognition()
-        shoot("search-phone-start", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        shoot("search-phone-start", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}, {}) }
         compose.onNodeWithContentDescription("Spreek in").performClick()
         answer("de")
         compose.onRoot().captureRoboImage("build/tvscale/search-phone.png")
@@ -375,7 +503,7 @@ class ReadmeScreenshots {
     @Test
     @Config(qualifiers = TV_SMALL)
     fun searchWithoutSpeech() {
-        shoot("search-typing", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        shoot("search-typing", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}, {}) }
         compose.onAllNodesWithText("Spreek in").assertCountEquals(0)
         compose.onNode(hasSetTextAction()).performTextInput("delta")
         settle()
@@ -407,7 +535,7 @@ class ReadmeScreenshots {
     fun phoneMovies() {
         val vm = demoViewModel()
         shoot("phone-movies") {
-            BrowseScreen(vm, BrowseType.MOVIES, onOpen = {}, onOpenSeries = {}, initialGroupId = "m1")
+            BrowseScreen(vm, BrowseType.MOVIES, onOpen = {}, onOpenTitle = {}, initialGroupId = "m1")
         }
     }
 
@@ -442,7 +570,7 @@ class ReadmeScreenshots {
     fun tvSeries() {
         val vm = demoViewModel()
         shoot("tv-series") {
-            BrowseScreen(vm, BrowseType.SERIES, onOpen = {}, onOpenSeries = {}, initialGroupId = "s1")
+            BrowseScreen(vm, BrowseType.SERIES, onOpen = {}, onOpenTitle = {}, initialGroupId = "s1")
         }
     }
 
@@ -605,7 +733,7 @@ private object Demo {
         ))
     }
 
-    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList()) {
+    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList(), movie: Pair<Int, TitleInfo>? = null, openSeries: SeriesInfoResponse? = null) {
         val nowSec = System.currentTimeMillis() / 1000
         val slot = nowSec - nowSec % 1800 // start of the current half hour
         val guide = channels.mapIndexed { i, ch ->
@@ -642,7 +770,9 @@ private object Demo {
             guide = guide,
             hiddenKeys = hidden,
             allProfiles = profiles,
-            continueWatching = watching
+            continueWatching = watching,
+            movie = movie,
+            openSeries = openSeries
         )
     }
 

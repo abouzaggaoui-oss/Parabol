@@ -125,6 +125,7 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
             SearchScreen(
                 vm = vm,
                 onOpen = open,
+                onOpenMovie = { id -> nav.navigate("movieDetail/$id") },
                 onOpenSeries = { id -> nav.navigate("seriesDetail/$id") },
                 onBack = { nav.popBackStack() }
             )
@@ -137,19 +138,23 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
             )
         }
         composable("movies") {
-            BrowseScreen(vm = vm, type = BrowseType.MOVIES, onOpen = open, onOpenSeries = {})
+            BrowseScreen(vm = vm, type = BrowseType.MOVIES, onOpen = open, onOpenTitle = { id -> nav.navigate("movieDetail/$id") })
         }
         composable("series") {
             BrowseScreen(
                 vm = vm,
                 type = BrowseType.SERIES,
                 onOpen = open,
-                onOpenSeries = { id -> nav.navigate("seriesDetail/$id") }
+                onOpenTitle = { id -> nav.navigate("seriesDetail/$id") }
             )
+        }
+        composable("movieDetail/{streamId}") { backStack ->
+            val id = backStack.arguments?.getString("streamId")?.toIntOrNull() ?: return@composable
+            MovieDetailScreen(vm = vm, streamId = id, onBack = { nav.popBackStack() })
         }
         composable("seriesDetail/{seriesId}") { backStack ->
             val id = backStack.arguments?.getString("seriesId")?.toIntOrNull() ?: return@composable
-            SeriesDetailScreen(vm = vm, seriesId = id)
+            SeriesDetailScreen(vm = vm, seriesId = id, onBack = { nav.popBackStack() })
         }
         composable("epg/{streamId}") { backStack ->
             val id = backStack.arguments?.getString("streamId")?.toIntOrNull() ?: return@composable
@@ -183,10 +188,11 @@ fun playSingle(context: android.content.Context, url: String, title: String) {
 }
 
 /** Plays a queue full screen (e.g. the episodes of a season). Live TV has its own player. */
-fun playQueue(context: android.content.Context, items: List<PlayerQueue.Item>, startIndex: Int) {
+fun playQueue(context: android.content.Context, items: List<PlayerQueue.Item>, startIndex: Int, fromStart: Boolean = false) {
     if (items.isEmpty()) return
     PlayerQueue.items = items
     PlayerQueue.startIndex = startIndex.coerceIn(0, items.size - 1)
+    PlayerQueue.fromStart = fromStart
     context.startActivity(Intent(context, PlayerActivity::class.java))
 }
 

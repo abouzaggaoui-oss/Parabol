@@ -63,6 +63,15 @@ interface XtreamApi {
         @Query("category_id") categoryId: String? = null
     ): List<SeriesStream>
 
+    /** Story, cast and picture/sound of one movie. Read by [TitleInfo]: every provider fills this in differently. */
+    @GET("player_api.php")
+    suspend fun getVodInfo(
+        @Query("username") username: String,
+        @Query("password") password: String,
+        @Query("vod_id") streamId: Int,
+        @Query("action") action: String = "get_vod_info"
+    ): com.google.gson.JsonElement
+
     @GET("player_api.php")
     suspend fun getSeriesInfo(
         @Query("username") username: String,

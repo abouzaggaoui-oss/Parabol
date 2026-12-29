@@ -323,6 +323,9 @@ class M3uApi(
     override suspend fun getSeries(username: String, password: String, action: String, categoryId: String?) =
         playlist().series.filter { categoryId == null || it.categoryId == categoryId }
 
+    /** A playlist holds no more than the title and the picture. */
+    override suspend fun getVodInfo(username: String, password: String, streamId: Int, action: String) = com.google.gson.JsonObject()
+
     override suspend fun getSeriesInfo(username: String, password: String, seriesId: Int, action: String): SeriesInfoResponse {
         val p = playlist()
         val s = p.series.firstOrNull { it.seriesId == seriesId }

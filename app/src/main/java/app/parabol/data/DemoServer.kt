@@ -1,6 +1,7 @@
 package app.parabol.data
 
 import android.util.Base64
+import com.google.gson.JsonObject
 
 /**
  * Built-in demo account, so anyone (including app reviewers) can try Parabol without
@@ -25,12 +26,15 @@ object DemoServer {
 
     private const val SAMPLES = "https://raw.githubusercontent.com/abouzaggaoui-oss/Parabol/3d776287e3223febb079eec1bf576b384bffb69a/docs/demo/"
 
-    private data class Film(val id: Int, val title: String, val file: String)
+    private data class Film(val id: Int, val title: String, val file: String, val year: Int, val height: Int, val plot: String)
 
     private val films = listOf(
-        Film(1001, "Big Buck Bunny", "big-buck-bunny.mp4"),
-        Film(1002, "Elephants Dream", "elephants-dream.mp4"),
-        Film(1003, "Sintel", "sintel.mp4"),
+        Film(1001, "Big Buck Bunny", "big-buck-bunny.mp4", 2008, 480,
+            "Een groot, goedmoedig konijn geniet van een mooie dag, tot drie knaagdieren het bos onveilig maken. Dan bedenkt het konijn een plan."),
+        Film(1002, "Elephants Dream", "elephants-dream.mp4", 2006, 480,
+            "Proog leidt de jonge Emo rond in een eindeloze machine. Maar zien ze allebei wel dezelfde wereld?"),
+        Film(1003, "Sintel", "sintel.mp4", 2010, 362,
+            "De jonge Sintel verzorgt een gewond draakje. Als het wordt ontvoerd, begint een lange zoektocht."),
     )
 
     private data class Channel(val id: Int, val name: String, val film: Film, val shows: List<String>)
@@ -83,10 +87,23 @@ object DemoServer {
         )
     )
 
+    private fun info(film: Film) = JsonObject().apply {
+        addProperty("plot", film.plot)
+        addProperty("genre", "Animatie")
+        addProperty("releasedate", "${film.year}")
+        addProperty("duration_secs", 300)
+        add("video", JsonObject().apply { addProperty("width", 854); addProperty("height", film.height) })
+        add("audio", JsonObject().apply { addProperty("codec_name", "aac"); addProperty("channels", 2) })
+    }
+
+    fun vodInfo(streamId: Int) = JsonObject().apply {
+        films.firstOrNull { it.id == streamId }?.let { add("info", info(it)) }
+    }
+
     fun seriesInfo(seriesId: Int): SeriesInfoResponse = SeriesInfoResponse(
         info = SeriesInfoDetail(name = "Open films", plot = "Demo-serie met de open films van de Blender Foundation (CC BY)."),
         episodes = mapOf("1" to films.mapIndexed { i, f ->
-            Episode(id = "${f.id + 2000}", title = f.title, containerExtension = "mp4", episodeNum = i + 1, season = 1)
+            Episode(id = "${f.id + 2000}", title = f.title, containerExtension = "mp4", episodeNum = i + 1, season = 1, info = info(f))
         })
     )
 
@@ -142,6 +159,8 @@ class DemoXtreamApi : XtreamApi {
         listRequests++
         return DemoServer.series.filter { categoryId == null || it.categoryId == categoryId }
     }
+    override suspend fun getVodInfo(username: String, password: String, streamId: Int, action: String) =
+        DemoServer.vodInfo(streamId)
     override suspend fun getSeriesInfo(username: String, password: String, seriesId: Int, action: String) =
         DemoServer.seriesInfo(seriesId)
     override suspend fun getShortEpg(username: String, password: String, streamId: Int, limit: Int, action: String) =

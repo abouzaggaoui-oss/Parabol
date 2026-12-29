@@ -86,6 +86,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var seriesInfo by mutableStateOf<SeriesInfoResponse?>(null); private set
     var seriesInfoLoading by mutableStateOf(false); private set
 
+    /** Of the movie whose page is open; null while loading and when the provider has none. */
+    var movieInfo by mutableStateOf<TitleInfo?>(null); private set
+    /** The movie [movieInfo] belongs to. */
+    var movieInfoId by mutableStateOf<Int?>(null); private set
+    var movieInfoLoading by mutableStateOf(false); private set
+
     var profiles by mutableStateOf<List<Profile>>(emptyList()); private set
     var activeProfile by mutableStateOf<Profile?>(null); private set
 
@@ -95,6 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var loadAllJob: Job? = null
     private var epgJob: Job? = null
     private var seriesInfoJob: Job? = null
+    private var movieInfoJob: Job? = null
 
     init {
         refreshProfiles()
@@ -538,7 +545,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         guide: Map<Int, List<EpgListing>>,
         hiddenKeys: Set<String> = emptySet(),
         allProfiles: List<Profile>? = null,
-        continueWatching: List<Watching> = emptyList()
+        continueWatching: List<Watching> = emptyList(),
+        movie: Pair<Int, TitleInfo>? = null,
+        openSeries: SeriesInfoResponse? = null
     ) {
         loadAllJob?.cancel()
         activeProfile = profile
@@ -552,6 +561,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         seriesList = series
         favorites = favoriteKeys
         watching = continueWatching
+        movieInfo = movie?.second
+        movieInfoId = movie?.first
+        seriesInfo = openSeries
         hiddenGroups = hiddenKeys
         epgOffsetHours = 0
         epgCache.clear()
@@ -626,7 +638,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return if (index < 0) null else queue to index
     }
 
-    // ---- Series detail ----
+    // ---- Movie and series detail ----
+
+    fun loadMovieInfo(streamId: Int) {
+        val a = api ?: return
+        movieInfo = null
+        movieInfoId = streamId
+        movieInfoLoading = true
+        movieInfoJob?.cancel()
+        movieInfoJob = viewModelScope.launch {
+            movieInfo = TitleInfo.ofMovie(attempt { a.getVodInfo(profileUsername, profilePassword, streamId) })
+            movieInfoLoading = false
+        }
+    }
 
     fun loadSeriesInfo(seriesId: Int) {
         val a = api ?: return
