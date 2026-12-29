@@ -93,6 +93,7 @@ class Store(context: Context) {
             .remove("hiddenGroups_$id")
             .remove("epgOffset_$id")
             .remove(watchingKey(id))
+            .remove("titlesFetchedAt_$id")
             .apply()
         if (activeProfileId == id) {
             activeProfileId = getProfiles().firstOrNull()?.id ?: ""
@@ -205,6 +206,12 @@ class Store(context: Context) {
         if (activeProfileId.isBlank()) return
         prefs.edit().putString(watchingKey(), gson.toJson(value)).apply()
     }
+
+    // ---- When movies and series were last fetched completely, per profile ----
+    fun getTitlesFetchedAt(profileId: String): Long = prefs.getLong("titlesFetchedAt_$profileId", 0)
+
+    fun setTitlesFetchedAt(profileId: String, millis: Long) =
+        prefs.edit().putLong("titlesFetchedAt_$profileId", millis).apply()
 
     // ---- Hidden groups (scoped to the active profile) ----
     fun getHiddenGroups(): Set<String> {

@@ -30,4 +30,11 @@ class PlaybackRetryTest {
             PlaybackRetry.cause(IOException("Failed for http://tv.example/movie/user/secret/1.mkv now"))
         )
     }
+
+    @Test fun aBusyProviderGetsAnotherChanceButAMissingFileDoesNot() {
+        val http = PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        assertEquals(1_000L, PlaybackRetry().delayFor(http, 0, 403))
+        assertEquals(1_000L, PlaybackRetry().delayFor(http, 0, 503))
+        assertEquals(null, PlaybackRetry().delayFor(http, 0, 404))
+    }
 }

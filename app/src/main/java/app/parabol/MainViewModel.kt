@@ -255,6 +255,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fullEpg = null
         seriesInfo = null
         watching = emptyList()
+        newTitles = emptyList()
     }
 
     override fun onCleared() = store.unregisterListener(watchingListener)
@@ -289,6 +290,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Shows the content kept on the device right away, then fetches only what is missing:
      * visible groups that were never loaded (new groups, or a group switched on in
      * "Manage groups"). [force] ("Refresh content") fetches all visible groups again.
+     * Movies and series are also fetched again once a day, to know what is new.
      */
     fun loadAll(force: Boolean = false) {
         val profile0 = store.activeProfile() ?: return
@@ -337,6 +339,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Only show "loading" when there is nothing to show yet.
             loading = old.isEmpty
             val hidden = hiddenGroups
+            val daily = force || titlesAreOld(profile)
             try {
                 coroutineScope {
                     // Nothing stored yet for a type: everything will be fetched anyway, so start
@@ -366,7 +369,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val vod = async {
-                        ContentLoader.refresh(vodCats, old.vod.orEmpty(), { "vod:$it" in hidden }, force,
+                        ContentLoader.refresh(vodCats, old.vod.orEmpty(), { "vod:$it" in hidden }, daily,
                             { it.categoryId }, { vodAll?.await() ?: attempt { a.getVodStreams(u, p) } },
                             { id -> attempt { a.getVodStreams(u, p, categoryId = id) } }
                         ).also { o ->
@@ -375,7 +378,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val series = async {
-                        ContentLoader.refresh(seriesCats, old.series.orEmpty(), { "series:$it" in hidden }, force,
+                        ContentLoader.refresh(seriesCats, old.series.orEmpty(), { "series:$it" in hidden }, daily,
                             { it.categoryId }, { seriesAll?.await() ?: attempt { a.getSeries(u, p) } },
                             { id -> attempt { a.getSeries(u, p, categoryId = id) } }
                         ).also { o ->
@@ -384,6 +387,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val l = live.await(); val v = vod.await(); val s = series.await()
+                    if (daily && !v.failed && !s.failed) store.setTitlesFetchedAt(profile.id, System.currentTimeMillis())
                     fun what(o: ContentLoader.Outcome<*>) = when (o.fetched) {
                         "" -> "niets"; "all" -> "alles"; else -> "${o.fetched} groepen"
                     } + if (o.failed) " (mislukt)" else ""
@@ -441,9 +445,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun seriesInCategory(categoryId: String): List<SeriesStream> =
         seriesList.filter { it.categoryId == categoryId }
 
-    // ---- Start channel (Home, background of Live TV) ----
+    // ---- Start channel (background of Live TV) ----
 
-    /** The channel Home opens with, see [HomeStart.session]. */
+    /** The channel Live TV opens with, see [HomeStart.session]. */
     fun startSession(): LiveSession? {
         val last = store.getLastChannel()
         return HomeStart.session(
@@ -452,7 +456,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    val hasWatchedChannel: Boolean get() = store.getLastChannel() != null
+    /** Reading a file for its quality takes a connection, which someone else in the house may need. */
+    fun connectionFree(): Boolean = userInfo?.let { HomeStart.connectionFree(it) } ?: true
+
+    // ---- New titles ----
+
+    /** Newest movies and series from the groups that are shown; empty when the provider gives no dates. */
+    var newTitles by mutableStateOf<List<NewTitle>>(emptyList()); private set
+
+    suspend fun updateNewTitles() {
+        newTitles = withContext(Dispatchers.Default) { findNewTitles() }
+    }
+
+    private fun findNewTitles(): List<NewTitle> {
+        val vod = suitableGroups("vod", vodCategories)
+        val series = suitableGroups("series", seriesCategories)
+        return NewTitles.newest(
+            vodStreams.filter { it.categoryId in vod }, seriesList.filter { it.categoryId in series },
+            System.currentTimeMillis() / 1000
+        )
+    }
+
+    /** Groups to suggest titles from: not hidden and not for adults. */
+    private fun suitableGroups(type: String, all: List<Category>): Set<String> =
+        visibleCategories(type, all).filterNot { Surprise.isAdult(it.categoryName) }.mapTo(HashSet()) { it.categoryId }
+
+    /** A playlist has no dates, and is read again with "Refresh content". */
+    private fun titlesAreOld(profile: Profile) =
+        !profile.isM3u && System.currentTimeMillis() - store.getTitlesFetchedAt(profile.id) > 24 * 3_600_000L
+
+    /** For a TV that stays on Home for days. */
+    fun refreshOldTitles() {
+        val profile = store.activeProfile() ?: return
+        if (api != null && loadAllJob?.isActive != true && titlesAreOld(profile)) loadAll()
+    }
+
+    // ---- Surprise me ----
+
+    private val surprised = ArrayDeque<Int>()
+
+    /** A random movie (or series) from the groups that are shown, or null when there are none. */
+    fun surprise(movies: Boolean): Int? {
+        val id = if (movies) {
+            val shown = suitableGroups("vod", vodCategories)
+            Surprise.pick(vodStreams.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.streamId }, { it.rating?.toDoubleOrNull() }, surprised)?.streamId
+        } else {
+            val shown = suitableGroups("series", seriesCategories)
+            Surprise.pick(seriesList.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.seriesId }, { it.rating?.toDoubleOrNull() }, surprised)?.seriesId
+        }
+        if (id != null) { surprised.addLast(id); if (surprised.size > 30) surprised.removeFirst() }
+        return id
+    }
 
     /**
      * Whether a channel may start playing by itself behind the menus: switched on in Settings,
@@ -565,6 +619,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         movieInfoId = movie?.first
         seriesInfo = openSeries
         hiddenGroups = hiddenKeys
+        newTitles = findNewTitles()
         epgOffsetHours = 0
         epgCache.clear()
         val now = System.currentTimeMillis()

@@ -1,11 +1,16 @@
 package app.parabol
 
 import android.app.Application
-import androidx.media3.common.C
+import android.media.MediaFormat
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.common.Timeline
+import androidx.media3.common.TrackGroup
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.test.core.app.ApplicationProvider
 import app.parabol.player.PlayerFactory
 import org.junit.After
@@ -17,6 +22,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -26,18 +33,37 @@ class AudioFallbackTest {
 
     @Before @After fun reset() { PlayerFactory.stereoOnly = false }
 
+    /** In stereo a film must really have a sound track selected: 2.11.0 went on silently. */
+    @Test fun soundIsSelectedBeforeAndAfterTheFallback() {
+        val capabilities = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+            .setMediaFormat(MediaFormat.createAudioFormat("audio/ac3", 48_000, 6)).build()
+        ShadowMediaCodecList.addCodec(
+            MediaCodecInfoBuilder.newBuilder().setName("test.ac3").setCapabilities(capabilities).build()
+        )
+        val player = PlayerFactory.create(app)
+        assertEquals(listOf("audio/ac3"), selectedAudio(player))
+        assertTrue(PlayerFactory.recoverAudio(player, refused))
+        assertEquals(listOf("audio/ac3"), selectedAudio(player))
+        player.release()
+    }
+
+    private fun selectedAudio(player: ExoPlayer): List<String?> {
+        val film = TrackGroup(Format.Builder().setSampleMimeType("audio/ac3").setChannelCount(6).setSampleRate(48_000).build())
+        val result = player.trackSelector!!.selectTracks(
+            Array(player.rendererCount) { player.getRenderer(it).capabilities }, TrackGroupArray(film),
+            MediaSource.MediaPeriodId(Any()), Timeline.EMPTY
+        )
+        return result.selections.filterNotNull().map { it.selectedFormat.sampleMimeType }
+    }
+
     @Test fun refusedAudioContinuesInStereoOnce() {
         val player = PlayerFactory.create(app)
         player.setMediaItem(MediaItem.fromUri("http://server.example/movie/u/p/1.mkv"), 90_000)
-        val parameters = { (player.trackSelector as DefaultTrackSelector).parameters }
-        val audio = (0 until player.rendererCount).filter { player.getRendererType(it) == C.TRACK_TYPE_AUDIO }
-        assertTrue(audio.size >= 2 && audio.size % 2 == 0)
-        val (normal, stereo) = audio.chunked(audio.size / 2)
-        assertTrue(normal.none { parameters().getRendererDisabled(it) } && stereo.all { parameters().getRendererDisabled(it) })
+        assertFalse(PlayerFactory.usesStereo(player))
 
         assertFalse(PlayerFactory.recoverAudio(player, PlaybackException("net", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)))
         assertTrue(PlayerFactory.recoverAudio(player, refused))
-        assertTrue(normal.all { parameters().getRendererDisabled(it) } && stereo.none { parameters().getRendererDisabled(it) })
+        assertTrue(PlayerFactory.usesStereo(player))
         assertEquals(Player.STATE_BUFFERING, player.playbackState)
         assertEquals(90_000, player.currentPosition)
         assertFalse("no endless retries", PlayerFactory.recoverAudio(player, refused))

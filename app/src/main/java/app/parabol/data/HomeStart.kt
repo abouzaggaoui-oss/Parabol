@@ -1,6 +1,6 @@
 package app.parabol.data
 
-/** Chooses which channel Home (and the background of Live TV) opens with. */
+/** Chooses which channel plays behind the Live TV guide when it opens. */
 object HomeStart {
 
     /**

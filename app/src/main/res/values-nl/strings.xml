@@ -58,8 +58,6 @@
 
     <!-- Player extras -->
     <string name="live_badge">LIVE</string>
-    <string name="load_subtitles">Ondertiteling (SRT/VTT)</string>
-    <string name="subtitles_loaded">Ondertiteling geladen</string>
 
     <!-- Catch-up -->
     <string name="catchup_watch">Terugkijken</string>
@@ -129,14 +127,10 @@
     <!-- Redesign "Beeld" -->
     <string name="tab_home">Home</string>
     <string name="home_continue">Verder kijken</string>
-    <string name="home_watch">Kijken</string>
     <string name="home_from_start">Vanaf het begin</string>
-    <string name="home_now_favorites">Nu op je favorieten</string>
-    <string name="home_now_in_group">Nu in %1$s</string>
-    <string name="home_next">Straks: %1$s</string>
     <string name="until_time">tot %1$s</string>
     <string name="settings_home_video">Beeld op de achtergrond</string>
-    <string name="settings_home_video_hint">Speel je laatste zender zonder geluid af achter Home en Live tv. Niet via mobiel internet, en niet als alle verbindingen van je abonnement in gebruik zijn.</string>
+    <string name="settings_home_video_hint">Speel je laatste zender zonder geluid af achter de gids van Live tv. Niet via mobiel internet, en niet als alle verbindingen van je abonnement in gebruik zijn.</string>
     <string name="epg_later">Daarna</string>
     <!-- Search -->
     <string name="search_open">Zoeken</string>
@@ -148,7 +142,7 @@
     <string name="search_hint_typing">Typ de naam van een zender, film of serie.</string>
     <string name="search_nothing">Niets gevonden voor ‘%1$s’.</string>
     <!-- Continue watching -->
-    <string name="watching_title">Verder kijken: films en series</string>
+    <string name="watching_title">Verder kijken</string>
     <string name="watching_minutes_left">nog %1$d min</string>
     <string name="watching_episode">S%1$s A%2$s</string>
     <string name="watching_episode_next">Volgende: S%1$s A%2$s</string>
@@ -167,4 +161,13 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d u %2$d min</string>
     <string name="search_hint_remote">Druk op de microfoonknop van je afstandsbediening en zeg wat je zoekt, of typ het.</string>
+    <string name="title_quality_reading">Beeld en geluid ophalen…</string>
+    <string name="surprise_title">Geen idee wat je wilt kijken?</string>
+    <string name="surprise_movie">Verras me met een film</string>
+    <string name="surprise_series">Verras me met een serie</string>
+    <string name="surprise_another">Iets anders</string>
+    <string name="watching_empty">Films en series die je start, komen hier te staan. Zo ga je verder waar je was.</string>
+    <string name="new_titles">Nieuw toegevoegd</string>
+    <string name="new_movie">Film</string>
+    <string name="new_series">Serie</string>
 </resources>

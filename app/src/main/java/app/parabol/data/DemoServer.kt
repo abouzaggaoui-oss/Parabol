@@ -80,7 +80,7 @@ object DemoServer {
     }
 
     val vodStreams get() = films.map {
-        VodStream(name = it.title, streamId = it.id, categoryId = "11", containerExtension = "mp4")
+        VodStream(name = it.title, streamId = it.id, categoryId = "11", containerExtension = "mp4", added = 1_790_000_000L + it.id)
     }
 
     val series get() = listOf(

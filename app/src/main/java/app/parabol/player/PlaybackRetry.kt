@@ -11,8 +11,9 @@ class PlaybackRetry {
     private var lastPositionMs = 0L
 
     /** How long to wait before the next attempt, or null to give up and show the error. */
-    fun delayFor(errorCode: Int, positionMs: Long): Long? {
-        if (errorCode !in retryable) return null
+    fun delayFor(errorCode: Int, positionMs: Long, httpStatus: Int? = null): Long? {
+        val busy = httpStatus != null && (httpStatus in busyStatuses || httpStatus >= 500)
+        if (errorCode !in retryable && !busy) return null
         // It played on for a while since the last time: a new hiccup, not the same one.
         if (kotlin.math.abs(positionMs - lastPositionMs) > 30_000) attempts = 0
         lastPositionMs = positionMs
@@ -21,6 +22,8 @@ class PlaybackRetry {
 
     companion object {
         private val delays = listOf(1_000L, 3_000L, 6_000L)
+        /** How providers say "too many connections", also when an earlier stream has only just stopped. */
+        private val busyStatuses = setOf(403, 429, 458)
         private val retryable = setOf(
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,

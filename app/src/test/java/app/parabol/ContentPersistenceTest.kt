@@ -57,5 +57,16 @@ class ContentPersistenceTest {
         assertEquals(3, second.vodStreams.size)
         assertEquals("no lists fetched again on the next start", requestsAfterFirst, DemoXtreamApi.listRequests)
         assertFalse(second.loading)
+
+        // A day later movies and series are fetched again, live TV is not.
+        second.store.setTitlesFetchedAt(id, System.currentTimeMillis() - 25 * 3_600_000L)
+        second.refreshOldTitles()
+        waitFor("daily refresh") { System.currentTimeMillis() - second.store.getTitlesFetchedAt(id) < 60_000 }
+        assertEquals(3, second.vodStreams.size)
+        val afterDaily = DemoXtreamApi.listRequests
+        assertTrue(afterDaily > requestsAfterFirst)
+        second.refreshOldTitles()
+        repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+        assertEquals("only once a day", afterDaily, DemoXtreamApi.listRequests)
     }
 }
