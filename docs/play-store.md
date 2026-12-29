@@ -74,7 +74,7 @@ Nee.
 ## Toegang voor de beoordelaar (App access)
 Gebruik het ingebouwde demo-account; daarvoor is geen abonnement nodig.
 - Gebruikersnaam: `demo` · Wachtwoord: `demo`
-- Andere informatie: "Open Parabol, kies Account toevoegen, vul als naam Demo in, als server-URL demo, als gebruikersnaam demo en als wachtwoord demo, en kies Verbinden. Het demo-account toont verzonnen zenders en een tv-gids; de video's zijn de open films van de Blender Foundation (CC BY 3.0). Alle functies (live tv, tv-gids, films, series, favorieten) zijn ermee te testen."
+- Andere informatie: "Open Parabol, kies Account toevoegen, vul als naam Demo in, als server-URL demo, als gebruikersnaam demo en als wachtwoord demo, en kies Verbinden. Het demo-account toont verzonnen zenders en een tv-gids; de video's zijn fragmenten uit open films van de Blender Foundation (CC BY). Alle functies (live tv, tv-gids, films, series, favorieten) zijn ermee te testen."
 
 ## Afbeeldingen (map `docs/play-store/`)
 

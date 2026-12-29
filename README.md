@@ -31,7 +31,7 @@ Op de [releasepagina](https://github.com/abouzaggaoui-oss/Parabol/releases):
 
 ## Proberen zonder abonnement
 
-Log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo`. Je ziet verzonnen zenders en een tv-gids; de video's zijn de open films van de [Blender Foundation](https://www.blender.org) (CC BY 3.0).
+Log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo`. Je ziet verzonnen zenders en een tv-gids; de video's zijn fragmenten uit open films van de [Blender Foundation](https://www.blender.org) (CC BY).
 
 ## Licentie
 

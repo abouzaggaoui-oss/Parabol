@@ -35,4 +35,10 @@ EXTRA COMPONENTS IN THE WINDOWS APP
 
 VIDEOS OF THE DEMO ACCOUNT
 
-Open movies by the Blender Foundation, www.blender.org, used under Creative Commons Attribution. They are streamed, not included in the app.
+Excerpts, shortened and resized for Parabol. They are streamed, not included in the app.
+- Big Buck Bunny, (c) 2008 Blender Foundation, www.bigbuckbunny.org, CC BY 3.0
+  https://creativecommons.org/licenses/by/3.0/
+- Elephants Dream, (c) 2006 Blender Foundation / Netherlands Media Art Institute, www.elephantsdream.org, CC BY 2.5
+  https://creativecommons.org/licenses/by/2.5/
+- Sintel, (c) Blender Foundation, www.sintel.org, CC BY 3.0
+  https://creativecommons.org/licenses/by/3.0/

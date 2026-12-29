@@ -549,6 +549,7 @@ private fun rememberMutedPreview(vm: MainViewModel, channel: LiveStream?): Muted
         if (url.isBlank()) return@LaunchedEffect
         preview.player = PlayerFactory.create(context).apply {
             volume = 0f
+            repeatMode = vm.liveRepeatMode
             addListener(object : Player.Listener {
                 private var triedTs = false
                 override fun onRenderedFirstFrame() { preview.started = true }

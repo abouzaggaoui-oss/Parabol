@@ -710,6 +710,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val profileUsername get() = store.activeProfile()?.username ?: ""
     private val profilePassword get() = store.activeProfile()?.password ?: ""
 
+    /** The demo channels are short films: they start over instead of stopping. */
+    val liveRepeatMode get() = if (isDemo) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
+
     private val isDemo get() = app.parabol.data.DemoServer.isDemo(base)
     private val isM3u get() = store.activeProfile()?.isM3u == true
 
