@@ -18,6 +18,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import org.junit.Assert.assertEquals
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -41,6 +50,7 @@ import app.parabol.data.Profile
 import app.parabol.data.SeriesStream
 import app.parabol.data.UserInfo
 import app.parabol.data.VodStream
+import app.parabol.data.Watching
 import app.parabol.ui.BrowseScreen
 import app.parabol.ui.AccountsScreen
 import app.parabol.ui.BrowseType
@@ -48,6 +58,7 @@ import app.parabol.ui.GroupsManagerScreen
 import app.parabol.ui.HomeScreen
 import app.parabol.ui.LiveTvScreen
 import app.parabol.ui.LoginScreen
+import app.parabol.ui.SearchScreen
 import app.parabol.ui.SettingsScreen
 import app.parabol.ui.LocalArtworkOverride
 import app.parabol.ui.LocalLiveVideoPlaceholder
@@ -120,7 +131,7 @@ class ReadmeScreenshots {
     @Test
     @Config(qualifiers = TV_SMALL)
     fun tvSmallSettings() = shoot("settings", "build/tvscale") {
-        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {})
+        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {}, onLicenses = {})
     }
 
     @Test
@@ -211,11 +222,177 @@ class ReadmeScreenshots {
         withRemote("guide-calm") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteLicenses() {
+        val press = withRemote("licenses") { app.parabol.ui.LicensesScreen() }
+        compose.onNodeWithText("Source code: https://github.com/abouzaggaoui-oss/Parabol").assertExists()
+        repeat(12) { press(Key.DirectionDown) }
+        compose.onNodeWithText("GNU GENERAL PUBLIC LICENSE", substring = true).assertExists()
+        compose.onRoot().captureRoboImage("build/tvscale/licenses-down.png")
+    }
+
+    // ---- Continue watching ----
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteContinueWatching() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        val opened = mutableListOf<String>()
+        val press = withRemote("watching-tv") { HomeScreen(vm) { opened += it } }
+        press(Key.DirectionDown)
+        compose.onRoot().captureRoboImage("build/tvscale/watching-tv-row.png")
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter) // the series can't be loaded here, so its own screen opens
+        settle()
+        assertEquals(listOf("seriesDetail/3002"), opened)
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        settle()
+        val started = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity
+        assertEquals(PlayerActivity::class.java.name, started.component!!.className)
+        assertEquals("vod:2001", PlayerQueue.items.single().watching!!.key)
+        press(Key.DirectionDown)
+        compose.onRoot().captureRoboImage("build/tvscale/watching-tv-below.png")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneContinueWatching() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
+        compose.onNodeWithText("Stad van Glas").performTouchInput { longClick() }
+        settle()
+        compose.onNodeWithText("Verwijderen").performClick()
+        settle()
+        compose.onAllNodesWithText("Stad van Glas").assertCountEquals(0)
+        assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
+    }
+
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun tvSmallContinueWatching() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("watching-tv-small", "build/tvscale") { HomeScreen(vm) {} }
+    }
+
+    /** With the built-in demo account: from the stored episode to the queue the player gets, and back to Home. */
+    @Test
+    fun continueSeriesOfDemoAccount() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val id = vm.store.upsertProfile("Demo", "demo", "demo", "demo").id
+        vm.switchProfile(id)
+        val loop = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun until(what: () -> Boolean) { repeat(200) { if (!what()) { Thread.sleep(20); loop.idle() } }; assertEquals(true, what()) }
+        until { vm.seriesList.isNotEmpty() }
+        val seriesId = vm.seriesList.first().seriesId
+        vm.loadSeriesInfo(seriesId)
+        until { vm.seriesInfo != null }
+        val second = vm.episodeItems(seriesId)[1].watching!!
+        assertEquals(vm.seriesList.first().name, second.title)
+
+        // As the player does it: Home hears about it through the stored list.
+        vm.store.setWatching(listOf(second))
+        until { vm.watching == listOf(second) }
+        val found = kotlinx.coroutines.runBlocking { vm.continueQueue(second) }!!
+        assertEquals(1, found.second)
+        assertEquals(second, found.first[1].watching)
+        assertEquals(null, kotlinx.coroutines.runBlocking { vm.continueQueue(second.copy(episodeId = "gone")) })
+        vm.removeProfile(id)
+        assertEquals(emptyList<Watching>(), vm.watching)
+    }
+
+    // ---- Search by voice ----
+
+    /** Gives the test device a speech recognition app; without one the button isn't shown. */
+    private fun installSpeechRecognition() {
+        val pm = org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>().packageManager)
+        val name = android.content.ComponentName("test.speech", "test.speech.Listen")
+        pm.addActivityIfNotPresent(name)
+        pm.addIntentFilterForActivity(name, android.content.IntentFilter(SPEECH).apply { addCategory(android.content.Intent.CATEGORY_DEFAULT) })
+    }
+
+    /** Lets the search, which runs in the background, finish. */
+    private fun settle() = repeat(15) {
+        Thread.sleep(20)
+        compose.waitForIdle()
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    /** The speech recognition app answers with what it heard. */
+    private fun answer(vararg heard: String) {
+        val shadow = org.robolectric.Shadows.shadowOf(compose.activity)
+        val request = shadow.nextStartedActivityForResult.intent
+        assertEquals(SPEECH, request.action)
+        compose.runOnUiThread {
+            shadow.receiveResult(
+                request, android.app.Activity.RESULT_OK,
+                android.content.Intent().putStringArrayListExtra("android.speech.extra.RESULTS", arrayListOf(*heard))
+            )
+        }
+        settle()
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteVoiceSearch() {
+        installSpeechRecognition()
+        val vm = demoViewModel()
+        val opened = mutableListOf<String>()
+        val press = withRemote("search-start") { SearchScreen(vm, onOpen = { opened += it }, onOpenSeries = { opened += "series $it" }, onBack = {}) }
+        settle()
+        press(Key.DirectionCenter) // starts on the microphone button
+        answer("loemen drie", "zoek naar lumen drie")
+        compose.onRoot().captureRoboImage("build/tvscale/search-channel.png")
+        press(Key.DirectionCenter) // the first result has the focus
+        assertEquals(listOf("live"), opened)
+        assertEquals("Lumen 3", vm.resumeLiveSession!!.run { channels[index].name })
+
+        press(Key.DirectionUp) // back to the microphone
+        press(Key.DirectionCenter)
+        answer("kade")
+        compose.onRoot().captureRoboImage("build/tvscale/search-mixed.png")
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals("series 3006", opened.last())
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneVoiceSearch() {
+        installSpeechRecognition()
+        shoot("search-phone-start", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        compose.onNodeWithContentDescription("Spreek in").performClick()
+        answer("de")
+        compose.onRoot().captureRoboImage("build/tvscale/search-phone.png")
+    }
+
+    /** No speech recognition (some TVs): no microphone button, typing still works. */
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun searchWithoutSpeech() {
+        shoot("search-typing", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        compose.onAllNodesWithText("Spreek in").assertCountEquals(0)
+        compose.onNode(hasSetTextAction()).performTextInput("delta")
+        settle()
+        settle()
+        compose.onNodeWithText("Delta 24").assertExists()
+        compose.onRoot().captureRoboImage("build/tvscale/search-typed.png")
+    }
+
     // ---- Phone ----
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phoneHome() = shoot("phone-home") { HomeScreen(demoViewModel()) {} }
+    fun phoneHome() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("phone-home") { HomeScreen(vm) {} }
+    }
 
     @Test
     @Config(qualifiers = PHONE)
@@ -238,7 +415,11 @@ class ReadmeScreenshots {
 
     @Test
     @Config(qualifiers = TV)
-    fun tvHome() = shoot("tv-home") { HomeScreen(demoViewModel()) {} }
+    fun tvHome() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("tv-home") { HomeScreen(vm) {} }
+    }
 
     @Test
     @Config(qualifiers = TV)
@@ -298,6 +479,7 @@ class ReadmeScreenshots {
     }
 
     companion object {
+        const val SPEECH = "android.speech.action.RECOGNIZE_SPEECH"
         const val PHONE = "nl-w411dp-h891dp-port-xhdpi"
         const val TV = "nl-w960dp-h540dp-land-television-xhdpi"
         const val TV_SMALL = "nl-w640dp-h360dp-land-television-xxhdpi"
@@ -324,7 +506,7 @@ private object Demo {
         Ch("Horizon", "1", listOf("Wereldkeuken" to 45, "Verre Kusten" to 60, "Horizon Journaal" to 30, "Sterrenkijkers" to 60, "Nachtvlucht" to 90)),
         Ch("Studio Noord", "1", listOf("Noorderlicht" to 60, "Kunst & Kraam" to 30, "Muziek in de Molen" to 60, "Gesprek van de Dag" to 45)),
         Ch("Lumen 3", "1", listOf("Jong Geleerd" to 30, "Muziekquiz" to 45, "De Werkplaats" to 60, "Filmhuis" to 90)),
-        Ch("Polder TV", "1", listOf("Boer zoekt Bouwer" to 60, "Fietsroutes" to 30, "Polderpraat Extra" to 45, "Laat op de Dijk" to 60)),
+        Ch("Polder TV", "1", listOf("Bouwen aan de Dijk" to 60, "Fietsroutes" to 30, "Polderpraat Extra" to 45, "Laat op de Dijk" to 60)),
         Ch("Ster 8", "1", listOf("Kookduel" to 45, "Huizenjacht" to 60, "Ster Journaal" to 20, "Comedyavond" to 70)),
         Ch("Delta 24", "2", listOf("Nieuws van het Uur" to 30, "Delta Vandaag" to 60, "Het Debat" to 45, "Weer & Verkeer" to 15, "Nieuws van het Uur" to 30)),
         Ch("Kompas Nieuws", "2", listOf("Kompas Ochtend" to 90, "Economie Kort" to 30, "Kompas Middag" to 60, "Achtergrond" to 45)),
@@ -378,6 +560,12 @@ private object Demo {
         SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
     }
 
+    val watching: List<Watching> = listOf(
+        Watching("vod:2001", movieTitles[1], movies[1].streamIcon, "mp4", positionMs = 52 * 60_000L, durationMs = 100 * 60_000L),
+        Watching("series:3002", seriesTitles[2], series[2].cover, episodeId = "9", season = "1", episode = "4", positionMs = 31 * 60_000L, durationMs = 45 * 60_000L),
+        Watching("series:3009", seriesTitles[9], series[9].cover, episodeId = "12", season = "2", episode = "1")
+    )
+
     fun session(groupId: String, index: Int): LiveSession {
         val list = channels.filter { it.categoryId == groupId }
         return LiveSession(groupId, list, index)
@@ -417,7 +605,7 @@ private object Demo {
         ))
     }
 
-    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null) {
+    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList()) {
         val nowSec = System.currentTimeMillis() / 1000
         val slot = nowSec - nowSec % 1800 // start of the current half hour
         val guide = channels.mapIndexed { i, ch ->
@@ -453,7 +641,8 @@ private object Demo {
             favoriteKeys = setOf("live:1000", "live:1005", "live:1007", "vod:2001", "vod:2004", "series:3002"),
             guide = guide,
             hiddenKeys = hidden,
-            allProfiles = profiles
+            allProfiles = profiles,
+            continueWatching = watching
         )
     }
 

@@ -52,7 +52,6 @@
     <string name="player_error">Playback error. Try the other stream format in Settings.</string>
 
     <!-- Filters -->
-    <string name="search_global">Search across all groups</string>
     <string name="search_groups">Search groups…</string>
     <string name="show_all">Show all</string>
     <string name="hide_all">Hide all</string>
@@ -120,7 +119,7 @@
     <string name="tv_size_large">Large</string>
     <string name="settings_about">About Parabol</string>
     <string name="settings_version">Version %1$s</string>
-    <string name="home_demo_notice">Demo account: fictional channels and guide. Videos: open movies by the Blender Foundation (CC BY 3.0), www.blender.org.</string>
+    <string name="home_demo_notice">Demo account: fictional channels and guide. Videos: excerpts of open movies by the Blender Foundation (CC BY), www.blender.org.</string>
     <string name="home_reading_stored">Opening saved lists…</string>
     <string name="account_kind_xtream">Xtream</string>
     <string name="account_kind_m3u">M3U link</string>
@@ -139,4 +138,22 @@
     <string name="settings_home_video">Video in the background</string>
     <string name="settings_home_video_hint">Play your last channel without sound behind Home and Live TV. Not over mobile data, and not when all connections of your subscription are in use.</string>
     <string name="epg_later">Later</string>
+    <!-- Search -->
+    <string name="search_open">Search</string>
+    <string name="search_speak">Speak</string>
+    <string name="search_everything">Channel, movie or series</string>
+    <string name="search_voice_prompt">Say the name of a channel, movie or series</string>
+    <string name="search_voice_missing">This device has no speech recognition.</string>
+    <string name="search_hint_voice">Choose Speak and say what you want to watch, or type it.</string>
+    <string name="search_hint_typing">Type the name of a channel, movie or series.</string>
+    <string name="search_nothing">Nothing found for “%1$s”.</string>
+    <!-- Continue watching -->
+    <string name="watching_title">Continue watching: movies and series</string>
+    <string name="watching_minutes_left">%1$d min left</string>
+    <string name="watching_episode">S%1$s E%2$s</string>
+    <string name="watching_episode_next">Next: S%1$s E%2$s</string>
+    <string name="watching_remove">Remove from Continue watching</string>
+    <string name="watching_remove_message">It disappears from Continue watching. You can still find it under Movies or Series.</string>
+    <string name="settings_licenses">Open source and licenses</string>
+    <string name="settings_licenses_hint">Parabol is free software (GPL-3.0). See the source code address and the components used.</string>
 </resources>

@@ -12,8 +12,8 @@ android {
         applicationId = "app.parabol"
         minSdk = 24
         targetSdk = 36
-        versionCode = 31
-        versionName = "2.9.0"
+        versionCode = 32
+        versionName = "2.10.0"
     }
 
     // Release signing: one fixed key, supplied by CI via environment variables
@@ -63,6 +63,8 @@ android {
             }
         }
     }
+    // The license texts, shown under Settings > About Parabol.
+    sourceSets["main"].assets.srcDir("../docs/licenses")
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

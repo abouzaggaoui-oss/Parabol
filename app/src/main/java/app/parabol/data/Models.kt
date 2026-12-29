@@ -77,7 +77,11 @@ data class SeriesStream(
 data class SeriesInfoResponse(
     @SerializedName("info") val info: SeriesInfoDetail? = null,
     @SerializedName("episodes") val episodes: Map<String, List<Episode>>? = null
-)
+) {
+    fun seasonsInOrder(): List<Pair<String, List<Episode>>> = episodes.orEmpty().toList()
+        .sortedBy { it.first.toIntOrNull() ?: 0 }
+        .map { (season, list) -> season to list.sortedBy { it.episodeNumber.toIntOrNull() ?: Int.MAX_VALUE } }
+}
 
 data class SeriesInfoDetail(
     @SerializedName("name") val name: String? = null,

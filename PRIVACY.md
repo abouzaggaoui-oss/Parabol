@@ -1,6 +1,6 @@
 # Privacyverklaring Parabol
 
-*Laatst bijgewerkt: 2 november 2026*
+*Laatst bijgewerkt: 29 december 2026*
 
 Parabol is een mediaspeler voor Android, Google TV en Windows. Deze verklaring beschrijft welke gegevens de app gebruikt.
 
@@ -23,6 +23,8 @@ Parabol maakt alleen verbinding met:
 
 - de server van de aanbieder die je zelf invult, om zenders, tv-gids, films, series en afbeeldingen op te halen en af te spelen;
 - op de computer, alleen als je daar zelf om vraagt: OpenSubtitles, om ondertiteling te zoeken (met de API-sleutel die je zelf invult).
+
+Zoek je op Android met je stem, dan luistert de spraakherkenning van je apparaat (meestal van Google), en alleen nadat je op Spreek in hebt gedrukt. Parabol krijgt daarvan alleen de herkende tekst en neemt zelf geen geluid op.
 
 Wat die partijen met je gegevens doen, valt onder hun eigen privacybeleid.
 

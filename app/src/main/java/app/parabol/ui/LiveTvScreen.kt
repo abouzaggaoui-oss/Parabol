@@ -183,6 +183,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         if (videoPlaceholder == null) {
             val player = ensurePlayer()
             player.volume = if (silent) 0f else 1f
+            player.repeatMode = vm.liveRepeatMode
             player.setMediaItem(MediaItem.fromUri(vm.liveUrl(channel.streamId)))
             player.prepare()
             player.playWhenReady = true

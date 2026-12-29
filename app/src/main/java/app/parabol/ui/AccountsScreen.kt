@@ -32,9 +32,10 @@ import app.parabol.NightBg
 import app.parabol.R
 import app.parabol.data.Profile
 
+/** Colours from the logo's gradient, so every account has its own within the house style. */
 private val AvatarColors = listOf(
-    Color(0xFFF5B841), Color(0xFF9C8CFF), Color(0xFF4FD1C5), Color(0xFFFF7A6B),
-    Color(0xFF6BB8FF), Color(0xFF8BD17C), Color(0xFFE58BD8), Color(0xFFFFA45C)
+    Accent, Color(0xFFB794FF), Color(0xFFFF5C93), Color(0xFFFFB08C),
+    Color(0xFFE07BE8), Color(0xFF9A8BFF), Color(0xFFFF8A80), Color(0xFFF3A6D0)
 )
 
 /**

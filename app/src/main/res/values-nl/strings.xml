@@ -52,7 +52,6 @@
     <string name="player_error">Afspeelfout. Probeer het andere streamformaat in Instellingen.</string>
 
     <!-- Filters -->
-    <string name="search_global">Zoek in alle groepen</string>
     <string name="search_groups">Zoek groepen…</string>
     <string name="show_all">Alles tonen</string>
     <string name="hide_all">Alles verbergen</string>
@@ -120,7 +119,7 @@
     <string name="tv_size_large">Groot</string>
     <string name="settings_about">Over Parabol</string>
     <string name="settings_version">Versie %1$s</string>
-    <string name="home_demo_notice">Demo-account: verzonnen zenders en tv-gids. Video\'s: open films van de Blender Foundation (CC BY 3.0), www.blender.org.</string>
+    <string name="home_demo_notice">Demo-account: verzonnen zenders en tv-gids. Video\'s: fragmenten uit open films van de Blender Foundation (CC BY), www.blender.org.</string>
     <string name="home_reading_stored">Opgeslagen lijsten openen…</string>
     <string name="account_kind_xtream">Xtream</string>
     <string name="account_kind_m3u">M3U-link</string>
@@ -139,4 +138,22 @@
     <string name="settings_home_video">Beeld op de achtergrond</string>
     <string name="settings_home_video_hint">Speel je laatste zender zonder geluid af achter Home en Live tv. Niet via mobiel internet, en niet als alle verbindingen van je abonnement in gebruik zijn.</string>
     <string name="epg_later">Daarna</string>
+    <!-- Search -->
+    <string name="search_open">Zoeken</string>
+    <string name="search_speak">Spreek in</string>
+    <string name="search_everything">Zender, film of serie</string>
+    <string name="search_voice_prompt">Zeg de naam van een zender, film of serie</string>
+    <string name="search_voice_missing">Dit apparaat heeft geen spraakherkenning.</string>
+    <string name="search_hint_voice">Kies Spreek in en zeg wat je wilt kijken, of typ het.</string>
+    <string name="search_hint_typing">Typ de naam van een zender, film of serie.</string>
+    <string name="search_nothing">Niets gevonden voor ‘%1$s’.</string>
+    <!-- Continue watching -->
+    <string name="watching_title">Verder kijken: films en series</string>
+    <string name="watching_minutes_left">nog %1$d min</string>
+    <string name="watching_episode">S%1$s A%2$s</string>
+    <string name="watching_episode_next">Volgende: S%1$s A%2$s</string>
+    <string name="watching_remove">Verwijderen uit Verder kijken</string>
+    <string name="watching_remove_message">Deze verdwijnt uit Verder kijken. Je vindt hem nog wel bij Films of Series.</string>
+    <string name="settings_licenses">Open source en licenties</string>
+    <string name="settings_licenses_hint">Parabol is vrije software (GPL-3.0). Bekijk waar de broncode staat en welke onderdelen erin zitten.</string>
 </resources>

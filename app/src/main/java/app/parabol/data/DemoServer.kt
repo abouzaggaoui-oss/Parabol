@@ -7,7 +7,8 @@ import android.util.Base64
  * a subscription: server "demo", username "demo", password "demo".
  *
  * All content is fictional, except the videos: the open movies of the Blender
- * Foundation (CC BY), served from Google's public sample bucket.
+ * Foundation (CC BY), as excerpts in docs/demo of Parabol's own repository. The link names a
+ * fixed version, so it keeps working when that folder changes later.
  */
 object DemoServer {
 
@@ -22,15 +23,14 @@ object DemoServer {
         return host == "demo"
     }
 
-    private const val SAMPLES = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"
+    private const val SAMPLES = "https://raw.githubusercontent.com/abouzaggaoui-oss/Parabol/3d776287e3223febb079eec1bf576b384bffb69a/docs/demo/"
 
     private data class Film(val id: Int, val title: String, val file: String)
 
     private val films = listOf(
-        Film(1001, "Big Buck Bunny", "BigBuckBunny.mp4"),
-        Film(1002, "Elephants Dream", "ElephantsDream.mp4"),
-        Film(1003, "Sintel", "Sintel.mp4"),
-        Film(1004, "Tears of Steel", "TearsOfSteel.mp4"),
+        Film(1001, "Big Buck Bunny", "big-buck-bunny.mp4"),
+        Film(1002, "Elephants Dream", "elephants-dream.mp4"),
+        Film(1003, "Sintel", "sintel.mp4"),
     )
 
     private data class Channel(val id: Int, val name: String, val film: Film, val shows: List<String>)
@@ -39,7 +39,6 @@ object DemoServer {
         Channel(1, "Parabol Demo 1", films[0], listOf("Ochtendfilm", "Korte animaties", "Achter de schermen")),
         Channel(2, "Parabol Demo 2", films[1], listOf("Middagfilm", "Kunst en techniek", "Studiogesprek")),
         Channel(3, "Parabol Demo 3", films[2], listOf("Avondfilm", "Maak je eigen animatie", "Filmpraat")),
-        Channel(4, "Parabol Demo 4", films[3], listOf("Nachtfilm", "Effecten uitgelegd", "Herhaling")),
     )
 
     fun liveUrl(streamId: Int): String =

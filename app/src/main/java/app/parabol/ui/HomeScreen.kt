@@ -8,14 +8,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +54,10 @@ import app.parabol.NightBg
 import app.parabol.R
 import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
+import app.parabol.data.Watching
+import app.parabol.playQueue
 import app.parabol.playSingle
+import kotlinx.coroutines.launch
 import app.parabol.player.PlayerFactory
 import java.text.DateFormat
 import java.util.Date
@@ -104,6 +110,39 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             preview.stop()
             playSingle(context, vm.catchupUrl(channel.streamId, current.start, start, minutes), current.title)
         })
+    // A series first needs its episode list; [continuing] marks the card meanwhile.
+    var continuing by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val continueWith: (Watching) -> Unit = { item ->
+        if (continuing == null) scope.launch {
+            continuing = item.key
+            try {
+                val found = vm.continueQueue(item)
+                when {
+                    found != null -> { preview.stop(); playQueue(context, found.first, found.second) }
+                    // Its own screen explains what is wrong and can try again.
+                    item.isSeries -> open("seriesDetail/${item.id}")
+                    else -> android.widget.Toast.makeText(context, R.string.load_failed, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                continuing = null
+            }
+        }
+    }
+    var removing by remember { mutableStateOf<Watching?>(null) }
+    removing?.let { item ->
+        RemoveWatchingDialog(item, onDismiss = { removing = null }) { vm.removeWatching(item.key); removing = null }
+    }
+    val watchingRow: @Composable (Dp) -> Unit = { edge ->
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = edge),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(vm.watching, key = { it.key }) { item ->
+                WatchingCard(item, continuing == item.key, onLongClick = { removing = item }) { continueWith(item) }
+            }
+        }
+    }
     val watchButton = rememberFirstItemFocus(ready = channel != null)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(NightBg)) {
@@ -125,6 +164,10 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                         modifier = Modifier.padding(horizontal = WidePadding).widthIn(max = 680.dp)
                     )
                     HomeStatus(vm, Modifier.padding(start = WidePadding, end = WidePadding, top = 14.dp))
+                    if (vm.watching.isNotEmpty()) {
+                        RowTitle(stringResource(R.string.watching_title), Modifier.padding(start = WidePadding, top = 18.dp, bottom = 10.dp))
+                        watchingRow(WidePadding)
+                    }
                     if (row != null) {
                         RowTitle(rowTitle, Modifier.padding(start = WidePadding, top = 18.dp, bottom = 10.dp))
                         LazyRow(
@@ -159,6 +202,11 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp)) {
                     item(key = "status") { HomeStatus(vm, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                    if (vm.watching.isNotEmpty()) item(key = "watching") {
+                        RowTitle(stringResource(R.string.watching_title), Modifier.padding(start = 16.dp, bottom = 10.dp))
+                        watchingRow(16.dp)
+                        Spacer(Modifier.height(18.dp))
+                    }
                     if (row != null) {
                         item(key = "title") { RowTitle(rowTitle, Modifier.padding(start = 16.dp, bottom = 4.dp)) }
                         itemsIndexed(row.channels, key = { _, c -> c.streamId }) { index, c ->
@@ -182,6 +230,8 @@ private fun PhoneHeader(onOpen: (String) -> Unit) {
             modifier = Modifier.size(40.dp)
         )
         Spacer(Modifier.weight(1f))
+        Pill(onClick = { onOpen("search") }, icon = Icons.Default.Search, contentDescription = stringResource(R.string.search_open))
+        Spacer(Modifier.width(8.dp))
         Pill(onClick = { onOpen("accounts") }, icon = Icons.Default.Person, contentDescription = stringResource(R.string.accounts_switch))
         Spacer(Modifier.width(8.dp))
         Pill(onClick = { onOpen("settings") }, icon = Icons.Default.Settings, contentDescription = stringResource(R.string.tab_settings))
@@ -267,10 +317,69 @@ private fun HomeLogo(channel: LiveStream, size: Dp) = Artwork(
     modifier = Modifier.size(size).clip(RoundedCornerShape(size / 4))
 )
 
+/** A movie or series to go on with; a long press offers to remove it from the row. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WatchingCard(item: Watching, busy: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused = source.isRemoteFocused()
+    val ink = if (focused) FocusInk else MaterialTheme.colorScheme.onSurface
+    val left = if (item.minutesLeft > 0) stringResource(R.string.watching_minutes_left, item.minutesLeft) else null
+    // Without a duration this episode hasn't started yet: the one before it is finished.
+    val episode = if (!item.isSeries) null else stringResource(
+        if (item.durationMs == 0L && item.positionMs == 0L) R.string.watching_episode_next else R.string.watching_episode,
+        item.season.orEmpty(), item.episode.orEmpty()
+    )
+    Row(
+        Modifier
+            .size(250.dp, 112.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) FocusFill else PillFill)
+            .combinedClickable(
+                interactionSource = source, indication = LocalIndication.current,
+                onLongClickLabel = stringResource(R.string.watching_remove), onLongClick = onLongClick, onClick = onClick
+            )
+    ) {
+        Artwork(
+            url = item.image, contentScale = ContentScale.Crop, fallbackText = item.title,
+            modifier = Modifier.fillMaxHeight().aspectRatio(2f / 3f)
+        )
+        Column(Modifier.weight(1f).fillMaxHeight().padding(14.dp)) {
+            Text(item.title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
+            else {
+                Text(
+                    listOfNotNull(episode, left).joinToString(" · "), color = ink.copy(alpha = 0.8f), fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                if (item.durationMs > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(ink.copy(alpha = 0.25f), CircleShape)) {
+                        Box(
+                            Modifier.fillMaxWidth(item.progress).fillMaxHeight()
+                                .background(if (focused) FocusInk else MaterialTheme.colorScheme.primary, CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoveWatchingDialog(item: Watching, onDismiss: () -> Unit, onRemove: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.account_remove_title, item.title)) },
+    text = { Text(stringResource(R.string.watching_remove_message)) },
+    confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.account_remove)) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+)
+
 /** TV/tablet: a channel with the programme that is on now. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+internal fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
     LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
     val current = vm.nowAndNext(channel.streamId, nowSeconds).current
     val source = remember { MutableInteractionSource() }
@@ -307,7 +416,7 @@ private fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, on
 
 /** Phone: the same as a list row. */
 @Composable
-private fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+internal fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, showName: Boolean = false, onClick: () -> Unit) {
     LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
     val current = vm.nowAndNext(channel.streamId, nowSeconds).current
     Row(
@@ -320,6 +429,10 @@ private fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onC
         HomeLogo(channel, 46.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
+            if (showName && current != null) Text(
+                channel.name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
             Text(current?.title ?: channel.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (current != null) {
                 Spacer(Modifier.height(6.dp))
@@ -436,6 +549,7 @@ private fun rememberMutedPreview(vm: MainViewModel, channel: LiveStream?): Muted
         if (url.isBlank()) return@LaunchedEffect
         preview.player = PlayerFactory.create(context).apply {
             volume = 0f
+            repeatMode = vm.liveRepeatMode
             addListener(object : Player.Listener {
                 private var triedTs = false
                 override fun onRenderedFirstFrame() { preview.started = true }

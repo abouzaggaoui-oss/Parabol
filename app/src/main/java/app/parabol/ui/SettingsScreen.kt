@@ -30,7 +30,7 @@ import app.parabol.playSingle
 // ---------------- Settings ----------------
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -> Unit, onLicenses: () -> Unit) {
     var useHls by remember { mutableStateOf(vm.store.useHls) }
     val context = LocalContext.current
     val isTv = remember { app.parabol.isTelevision(context) }
@@ -316,6 +316,21 @@ fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth().tvClickable(cornerRadius = 12, onClick = onLicenses)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_licenses), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.settings_licenses_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
             }
         }

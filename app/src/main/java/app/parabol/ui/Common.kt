@@ -259,6 +259,7 @@ fun EmptyBox(text: String) {
         Text(
             text,
             style = MaterialTheme.typography.bodyLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

@@ -124,7 +124,7 @@ SCREENS.home = () => {
     }
     if (M.loading) return h('div.home-status', null, h('div.row.gap-12', null, h('div.spinner'), h('span', { text: 'Zenders, films en series laden…' })));
     if (Xtream.isDemo) {
-      return h('div.home-status', { text: "Demo-account: verzonnen zenders en tv-gids. Video's: open films van de Blender Foundation (CC BY 3.0), www.blender.org." });
+      return h('div.home-status', { text: "Demo-account: verzonnen zenders en tv-gids. Video's: fragmenten uit open films van de Blender Foundation (CC BY), www.blender.org." });
     }
     // Only worth a line on Home when it is about to end; Settings always shows it.
     const exp = M.userInfo && parseInt(M.userInfo.exp_date, 10);
@@ -197,7 +197,7 @@ SCREENS.home = () => {
 
 // ---------------- Account choice (before Home when there are several accounts) ----------------
 
-const AVATAR_COLORS = ['#F5B841', '#9C8CFF', '#4FD1C5', '#FF7A6B', '#6BB8FF', '#8BD17C', '#E58BD8', '#FFA45C'];
+const AVATAR_COLORS = ['#FF6E40', '#B794FF', '#FF5C93', '#FFB08C', '#E07BE8', '#9A8BFF', '#FF8A80', '#F3A6D0'];
 
 SCREENS.accounts = () => {
   const el = h('div.accounts');

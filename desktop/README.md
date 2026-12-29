@@ -1,6 +1,6 @@
 # Parabol voor Windows (desktop)
 
-De desktopversie van Parabol, gebouwd met Electron. Parabol bevat geen content: je speelt af van je eigen aanbieder (Xtream Codes API of een M3U-afspeellijst). Vanaf **v2.2.0** heeft hij dezelfde opzet en functies als de Android-app v2.2.0.
+De desktopversie van Parabol, gebouwd met Electron. Parabol bevat geen content: je speelt af van je eigen aanbieder (Xtream of een M3U-afspeellijst). Vanaf **v2.2.0** heeft hij dezelfde opzet en functies als de Android-app v2.2.0.
 
 ## Nieuw in v2.9.0
 
@@ -37,7 +37,7 @@ De eerste keer laden is weer even snel als vóór 2.6.0, en de opgeslagen lijste
 
 ## Nieuw in v2.5.2
 
-Ingebouwd demo-account: log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo` om Parabol te proberen zonder abonnement. Verzonnen zenders en tv-gids; de video's zijn de open films van de [Blender Foundation](https://www.blender.org) (CC BY 3.0). Desktop en Android hebben nu hetzelfde versienummer.
+Ingebouwd demo-account: log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo` om Parabol te proberen zonder abonnement. Verzonnen zenders en tv-gids; de video's zijn fragmenten uit open films van de [Blender Foundation](https://www.blender.org) (CC BY). Desktop en Android hebben nu hetzelfde versienummer.
 
 ## Nieuw in v2.4.1
 

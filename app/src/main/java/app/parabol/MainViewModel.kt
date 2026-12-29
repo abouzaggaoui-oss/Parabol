@@ -58,6 +58,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var seriesList by mutableStateOf<List<SeriesStream>>(emptyList()); private set
 
     var favorites by mutableStateOf<Set<String>>(emptySet()); private set
+    /** Movies and series the user is in the middle of, last watched first. */
+    var watching by mutableStateOf<List<Watching>>(emptyList()); private set
+    // The player saves while Home is already coming back, so listen instead of reading once.
+    private val watchingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == store.watchingKey()) watching = store.getWatching()
+    }
     /** Guide time correction in hours for the active account (see Settings). */
     var epgOffsetHours by mutableStateOf(0); private set
     var hiddenGroups by mutableStateOf<Set<String>>(emptySet()); private set
@@ -92,6 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshProfiles()
+        store.registerListener(watchingListener)
         // The app always starts on the account screen; the chosen account is opened from there.
     }
 
@@ -123,6 +130,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     api = client
                     userInfo = response.userInfo
                     favorites = store.getFavorites()
+                    watching = store.getWatching()
                     hiddenGroups = store.getHiddenGroups()
                     epgOffsetHours = 0 // the guide time correction setting was removed
                     contentError = false
@@ -157,6 +165,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     api = client
                     userInfo = response.userInfo
                     favorites = store.getFavorites()
+                    watching = store.getWatching()
                     hiddenGroups = store.getHiddenGroups()
                     epgOffsetHours = 0
                     contentError = false
@@ -186,6 +195,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (switchingAccount) clearContent() // never show account A's lists under account B
         // Favorites and groups are local, so show them even if the server is unreachable.
         favorites = store.getFavorites()
+        watching = store.getWatching()
         hiddenGroups = store.getHiddenGroups()
         epgOffsetHours = 0 // the guide time correction setting was removed
         refreshProfiles()
@@ -237,7 +247,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         resumeFullscreen = false
         fullEpg = null
         seriesInfo = null
+        watching = emptyList()
     }
+
+    override fun onCleared() = store.unregisterListener(watchingListener)
 
     /** Removes an account. If it was the active one, switches to another if available. */
     fun removeProfile(id: String) {
@@ -524,7 +537,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         favoriteKeys: Set<String>,
         guide: Map<Int, List<EpgListing>>,
         hiddenKeys: Set<String> = emptySet(),
-        allProfiles: List<Profile>? = null
+        allProfiles: List<Profile>? = null,
+        continueWatching: List<Watching> = emptyList()
     ) {
         loadAllJob?.cancel()
         activeProfile = profile
@@ -537,6 +551,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         seriesCategories = seriesGroups
         seriesList = series
         favorites = favoriteKeys
+        watching = continueWatching
         hiddenGroups = hiddenKeys
         epgOffsetHours = 0
         epgCache.clear()
@@ -566,6 +581,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ?.listings.orEmpty().withoutOverlaps()
             epgLoading = false
         }
+    }
+
+    // ---- Continue watching ----
+
+    fun removeWatching(key: String) {
+        watching = ContinueWatching.remove(watching, key)
+        store.setWatching(watching)
+    }
+
+    fun movieItem(id: Int, title: String, image: String?, extension: String?) = PlayerQueue.Item(
+        movieUrl(id, extension), title, Watching("vod:$id", title, image, extension)
+    )
+
+    /** All episodes of the opened series in order, over the seasons. */
+    fun episodeItems(seriesId: Int): List<PlayerQueue.Item> {
+        val info = seriesInfo ?: return emptyList()
+        val listed = seriesList.firstOrNull { it.seriesId == seriesId }
+        val name = listed?.name ?: info.info?.name.orEmpty()
+        val image = listed?.cover ?: info.info?.cover
+        return info.seasonsInOrder().flatMap { (season, episodes) ->
+            episodes.map {
+                PlayerQueue.Item(
+                    if (isM3u) it.directSource.orEmpty() else episodeUrl(it.id, it.containerExtension),
+                    it.title.orEmpty(),
+                    Watching("series:$seriesId", name, image, episodeId = it.id, season = season, episode = it.episodeNumber)
+                )
+            }
+        }
+    }
+
+    /** What to play to go on with [item] and where in that list; null when it can't be found (any more). */
+    suspend fun continueQueue(item: Watching): Pair<List<PlayerQueue.Item>, Int>? {
+        if (!item.isSeries) {
+            val movie = movieItem(item.id, item.title, item.image, item.extension)
+            return if (movie.url.isBlank()) null else listOf(movie) to 0
+        }
+        val a = api ?: return null
+        seriesInfoJob?.cancel()
+        seriesInfoLoading = false
+        seriesInfo = attempt { a.getSeriesInfo(profileUsername, profilePassword, item.id) }
+        val queue = episodeItems(item.id)
+        val index = queue.indexOfFirst { it.watching?.episodeId == item.episodeId }
+        return if (index < 0) null else queue to index
     }
 
     // ---- Series detail ----
@@ -651,6 +709,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val base get() = store.activeProfile()?.baseUrl?.trimEnd('/') ?: ""
     private val profileUsername get() = store.activeProfile()?.username ?: ""
     private val profilePassword get() = store.activeProfile()?.password ?: ""
+
+    /** The demo channels are short films: they start over instead of stopping. */
+    val liveRepeatMode get() = if (isDemo) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
 
     private val isDemo get() = app.parabol.data.DemoServer.isDemo(base)
     private val isM3u get() = store.activeProfile()?.isM3u == true

@@ -1,20 +1,18 @@
 /* Parabol Desktop — built-in demo account (server "demo", user "demo", password "demo").
  * Same content as the Android app: fictional channels and guide; the videos are the
- * Blender Foundation open movies (CC BY 3.0) from Google's public sample bucket. */
+ * Blender Foundation open movies (CC BY), as excerpts in docs/demo of Parabol's own repository. */
 
 const DemoServer = (() => {
-  const SAMPLES = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/';
+  const SAMPLES = 'https://raw.githubusercontent.com/abouzaggaoui-oss/Parabol/3d776287e3223febb079eec1bf576b384bffb69a/docs/demo/';
   const films = [
-    { id: 1001, title: 'Big Buck Bunny', file: 'BigBuckBunny.mp4' },
-    { id: 1002, title: 'Elephants Dream', file: 'ElephantsDream.mp4' },
-    { id: 1003, title: 'Sintel', file: 'Sintel.mp4' },
-    { id: 1004, title: 'Tears of Steel', file: 'TearsOfSteel.mp4' },
+    { id: 1001, title: 'Big Buck Bunny', file: 'big-buck-bunny.mp4' },
+    { id: 1002, title: 'Elephants Dream', file: 'elephants-dream.mp4' },
+    { id: 1003, title: 'Sintel', file: 'sintel.mp4' },
   ];
   const channels = [
     { id: 1, name: 'Parabol Demo 1', film: films[0], shows: ['Ochtendfilm', 'Korte animaties', 'Achter de schermen'] },
     { id: 2, name: 'Parabol Demo 2', film: films[1], shows: ['Middagfilm', 'Kunst en techniek', 'Studiogesprek'] },
     { id: 3, name: 'Parabol Demo 3', film: films[2], shows: ['Avondfilm', 'Maak je eigen animatie', 'Filmpraat'] },
-    { id: 4, name: 'Parabol Demo 4', film: films[3], shows: ['Nachtfilm', 'Effecten uitgelegd', 'Herhaling'] },
   ];
   const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
 
