@@ -21,11 +21,11 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -181,7 +181,7 @@ class ReadmeScreenshots {
         assertEquals(true, cancelled)
     }
 
-    /** Without anything to go on with, the remote starts on the surprise buttons. */
+    /** Without anything to go on with, the remote starts on the new titles, with the surprise buttons below. */
     @Test
     @Config(qualifiers = TV)
     fun remoteHome() {
@@ -190,10 +190,14 @@ class ReadmeScreenshots {
         press(Key.DirectionCenter)
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
-        press(Key.DirectionUp)
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
-        assertEquals(listOf("random true", "random false"), opened.take(2))
-        assertEquals(3, opened.size) // the menu at the top
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("movieDetail/2000", "seriesDetail/3000", "random true", "random false"), opened)
+        repeat(2) { press(Key.DirectionUp) }
+        press(Key.DirectionCenter)
+        assertEquals(5, opened.size) // the menu at the top
     }
 
     @Test
@@ -280,7 +284,11 @@ class ReadmeScreenshots {
         assertEquals(PlayerActivity::class.java.name, started.component!!.className)
         assertEquals("vod:2001", PlayerQueue.items.single().watching!!.key)
         press(Key.DirectionDown)
+        settle()
         compose.onRoot().captureRoboImage("build/tvscale/watching-tv-below.png")
+        press(Key.DirectionDown)
+        settle()
+        compose.onRoot().captureRoboImage("build/tvscale/watching-tv-bottom.png")
     }
 
     @Test
@@ -290,11 +298,11 @@ class ReadmeScreenshots {
         vm.store.activeProfileId = "demo"
         Demo.apply(vm, watching = Demo.watching)
         shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
-        compose.onNodeWithContentDescription("Stad van Glas").performTouchInput { longClick() }
+        compose.onAllNodesWithContentDescription("Stad van Glas")[0].performTouchInput { longClick() }
         settle()
         compose.onNodeWithText("Verwijderen").performClick()
         settle()
-        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(1) // still among the new titles
         assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
     }
 
@@ -724,11 +732,11 @@ private object Demo {
     )
 
     val movies: List<VodStream> = movieTitles.mapIndexed { i, t ->
-        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}")
+        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}", added = 1_790_000_000L - i * 90_000L)
     }
 
     val series: List<SeriesStream> = seriesTitles.mapIndexed { i, t ->
-        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
+        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1", added = 1_789_950_000L - i * 90_000L)
     }
 
     val watching: List<Watching> = listOf(

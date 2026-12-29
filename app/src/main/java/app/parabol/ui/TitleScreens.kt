@@ -198,7 +198,7 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onAnother: (() -> Unit)
 /** Scrolls a bit further than the focused item itself, so its enlarged edge isn't cut off by the screen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.scrollMargin(horizontal: Dp, vertical: Dp): Modifier {
+internal fun Modifier.scrollMargin(horizontal: Dp, vertical: Dp): Modifier {
     val x = with(LocalDensity.current) { horizontal.toPx() }
     val y = with(LocalDensity.current) { vertical.toPx() }
     return bringIntoViewResponder(remember(x, y) {

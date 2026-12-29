@@ -4,7 +4,8 @@
 
 - **Geluid bij films hersteld**: weigerde een tv het geluid, dan speelde de film in v2.11.0 verder zonder geluid in plaats van in stereo.
 - **Kwaliteit vóór het afspelen**: geeft je aanbieder de kwaliteit niet door, dan leest Parabol die nu uit het begin van de film of aflevering.
-- **Nieuwe Home**: er speelt geen zender meer. Verder kijken toont grotere posters zonder titel. Weet je niet wat je wilt kijken, dan kiest Verras me een film of serie. Verborgen groepen en groepen voor volwassenen doen niet mee.
+- **Nieuwe Home**: er speelt geen zender meer. Verder kijken toont grotere posters zonder titel. Daaronder staat Nieuw toegevoegd, met de nieuwste films en series. Weet je niet wat je wilt kijken, dan kiest Verras me een film of serie. Verborgen groepen en groepen voor volwassenen doen niet mee.
+- **Dagelijks bijgewerkt**: films en series worden één keer per dag vanzelf opnieuw opgehaald. Eerder kon dat alleen met Inhoud vernieuwen.
 - **Rustigere titels**: op Home en de film- en seriepagina staan toevoegingen als "NL |" en "4K HDR10+" niet meer in de titel.
 - De knop om zelf ondertiteling te laden is weg. Ondertiteling die in de film zit, kun je nog steeds kiezen.
 - Weigert je aanbieder een film omdat er nog een verbinding open is, dan probeert Parabol het vanzelf opnieuw.

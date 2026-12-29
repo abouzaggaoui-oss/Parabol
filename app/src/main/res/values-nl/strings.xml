@@ -167,4 +167,7 @@
     <string name="surprise_series">Verras me met een serie</string>
     <string name="surprise_another">Iets anders</string>
     <string name="watching_empty">Films en series die je start, komen hier te staan. Zo ga je verder waar je was.</string>
+    <string name="new_titles">Nieuw toegevoegd</string>
+    <string name="new_movie">Film</string>
+    <string name="new_series">Serie</string>
 </resources>

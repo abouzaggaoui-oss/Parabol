@@ -8,7 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +48,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-/** Start screen: go on with what you were watching, or be surprised. Nothing plays here by itself. */
+/** Start screen: go on with what you were watching, see what is new, or be surprised. Nothing plays here by itself. */
 @Composable
 fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -77,7 +78,16 @@ fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, on
     }
     val hasMovies = vm.vodStreams.isNotEmpty()
     val hasSeries = vm.seriesList.isNotEmpty()
-    val first = rememberFirstItemFocus(ready = vm.watching.isNotEmpty() || hasMovies || hasSeries)
+    LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups) { vm.updateNewTitles() }
+    LaunchedEffect(nowSeconds / 3600) { vm.refreshOldTitles() }
+
+    /** What was opened from here: coming back, the remote continues there. */
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val keys = vm.watching.map { "watching:${it.key}" } + vm.newTitles.map { "new:${it.key}" } +
+        listOfNotNull("surprise:movie".takeIf { hasMovies }, "surprise:series".takeIf { hasSeries })
+    val start = opened?.takeIf { it in keys } ?: keys.firstOrNull()
+    val first = rememberFirstItemFocus(ready = start != null)
+    val focusOf: (String) -> FocusRequester? = { key -> first.takeIf { key == start } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(NightBg)) {
         val wide = maxWidth >= 600.dp
@@ -96,11 +106,28 @@ fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, on
                     contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    itemsIndexed(vm.watching, key = { _, it -> it.key }) { index, item ->
+                    items(vm.watching, key = { it.key }) { item ->
+                        val key = "watching:${item.key}"
                         WatchingPoster(
-                            item, continuing == item.key, if (wide) 176.dp else 150.dp, first.takeIf { index == 0 },
+                            item, continuing == item.key, if (wide) 176.dp else 150.dp, edge, focusOf(key),
                             onLongClick = { removing = item }
-                        ) { continueWith(item) }
+                        ) { opened = key; continueWith(item) }
+                    }
+                }
+                if (vm.newTitles.isNotEmpty()) {
+                    RowTitle(stringResource(R.string.new_titles), Modifier.padding(start = edge, top = 12.dp, bottom = 4.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        items(vm.newTitles, key = { it.key }) { item ->
+                            val key = "new:${item.key}"
+                            PosterTile(
+                                TitleText.clean(item.name), item.image,
+                                stringResource(if (item.isMovie) R.string.new_movie else R.string.new_series),
+                                if (wide) 150.dp else 128.dp, edge, focusOf(key)
+                            ) { opened = key; onOpen((if (item.isMovie) "movieDetail/" else "seriesDetail/") + item.id) }
+                        }
                     }
                 }
                 if (hasMovies || hasSeries) {
@@ -109,9 +136,12 @@ fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, on
                         Modifier.padding(horizontal = edge).widthIn(max = 620.dp).height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val free = first.takeIf { vm.watching.isEmpty() }
-                        if (hasMovies) SurpriseTile(stringResource(R.string.surprise_movie), free, Modifier.weight(1f)) { onSurprise(true) }
-                        if (hasSeries) SurpriseTile(stringResource(R.string.surprise_series), free.takeIf { !hasMovies }, Modifier.weight(1f)) { onSurprise(false) }
+                        if (hasMovies) SurpriseTile(stringResource(R.string.surprise_movie), focusOf("surprise:movie"), Modifier.weight(1f)) {
+                            opened = "surprise:movie"; onSurprise(true)
+                        }
+                        if (hasSeries) SurpriseTile(stringResource(R.string.surprise_series), focusOf("surprise:series"), Modifier.weight(1f)) {
+                            opened = "surprise:series"; onSurprise(false)
+                        }
                     }
                 }
             }
@@ -127,6 +157,7 @@ private fun SurpriseTile(text: String, focusRequester: FocusRequester?, modifier
     val ink = if (focused) FocusInk else MaterialTheme.colorScheme.onSurface
     Row(
         modifier
+            .scrollMargin(0.dp, 24.dp)
             .fillMaxHeight()
             .heightIn(min = 72.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -170,37 +201,48 @@ private fun HomeLogo(channel: LiveStream, size: Dp) = Artwork(
 /** A movie or series to go on with: only its poster. A long press offers to remove it from the row. */
 @Composable
 private fun WatchingPoster(
-    item: Watching, busy: Boolean, width: Dp, focusRequester: FocusRequester?, onLongClick: () -> Unit, onClick: () -> Unit
+    item: Watching, busy: Boolean, width: Dp, edge: Dp, focusRequester: FocusRequester?, onLongClick: () -> Unit, onClick: () -> Unit
 ) {
-    val title = TitleText.clean(item.title)
     val left = if (item.minutesLeft > 0) stringResource(R.string.watching_minutes_left, item.minutesLeft) else null
     // Without a duration this episode hasn't started yet: the one before it is finished.
     val episode = if (!item.isSeries) null else stringResource(
         if (item.durationMs == 0L && item.positionMs == 0L) R.string.watching_episode_next else R.string.watching_episode,
         item.season.orEmpty(), item.episode.orEmpty()
     )
+    PosterTile(
+        TitleText.clean(item.title), item.image, listOfNotNull(episode, left).joinToString(" · "), width, edge, focusRequester,
+        progress = item.progress.takeIf { item.durationMs > 0 }, busy = busy, onLongClick = onLongClick, onClick = onClick
+    )
+}
+
+/** A poster with a short [caption]; the [title] only shows when there is no poster to recognize it by. */
+@Composable
+private fun PosterTile(
+    title: String, image: String?, caption: String, width: Dp, edge: Dp, focusRequester: FocusRequester?,
+    progress: Float? = null, busy: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit
+) {
     Column(Modifier.width(width)) {
         Box(
             Modifier
+                .scrollMargin(edge, 56.dp) // keeps the caption and the title of the row in view
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .tvClickable(cornerRadius = 12, onLongClick = onLongClick, focusRequester = focusRequester, onClick = onClick)
                 .background(MaterialTheme.colorScheme.surface)
                 .semantics { contentDescription = title }
         ) {
-            // The name only when there is no poster to recognize it by.
-            Artwork(item.image, ContentScale.Crop, Modifier.fillMaxSize(), fallbackText = title)
+            Artwork(image, ContentScale.Crop, Modifier.fillMaxSize(), fallbackText = title)
             if (busy) Box(Modifier.fillMaxSize().background(NightBg.copy(alpha = 0.6f)), Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
             }
-            if (item.durationMs > 0) Box(
+            if (progress != null) Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.55f))
             ) {
-                Box(Modifier.fillMaxWidth(item.progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
             }
         }
         Text(
-            listOfNotNull(episode, left).joinToString(" · "), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            caption, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), modifier = Modifier.padding(top = 9.dp)
         )
     }

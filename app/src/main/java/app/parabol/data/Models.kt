@@ -1,6 +1,7 @@
 package app.parabol.data
 
 import com.google.gson.JsonElement
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 
 // ---------- Login ----------
@@ -61,7 +62,9 @@ data class VodStream(
     @SerializedName("container_extension") val containerExtension: String? = null,
     @SerializedName("rating") val rating: String? = null,
     /** Full stream link (M3U accounts). */
-    @SerializedName("direct_source") val directSource: String? = null
+    @SerializedName("direct_source") val directSource: String? = null,
+    /** When the provider added it; 0 when unknown. */
+    @SerializedName("added") @JsonAdapter(EpochAdapter::class) val added: Long = 0
 )
 
 // ---------- Series ----------
@@ -72,7 +75,9 @@ data class SeriesStream(
     @SerializedName("cover") val cover: String? = null,
     @SerializedName("category_id") val categoryId: String? = null,
     @SerializedName("plot") val plot: String? = null,
-    @SerializedName("rating") val rating: String? = null
+    @SerializedName("rating") val rating: String? = null,
+    /** When it was added or got a new episode; 0 when unknown. */
+    @SerializedName(value = "last_modified", alternate = ["added"]) @JsonAdapter(EpochAdapter::class) val added: Long = 0
 )
 
 data class SeriesInfoResponse(

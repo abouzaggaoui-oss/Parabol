@@ -167,4 +167,7 @@
     <string name="surprise_series">Surprise me with a series</string>
     <string name="surprise_another">Something else</string>
     <string name="watching_empty">Movies and series you start will appear here, so you can go on where you stopped.</string>
+    <string name="new_titles">Recently added</string>
+    <string name="new_movie">Movie</string>
+    <string name="new_series">Series</string>
 </resources>
