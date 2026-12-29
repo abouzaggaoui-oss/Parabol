@@ -190,8 +190,4 @@
     <string name="switch_on">Aan</string>
     <string name="switch_off">Uit</string>
     <string name="watching_hold_hint">Houd OK ingedrukt om te verwijderen</string>
-    <string name="order_title">Volgorde</string>
-    <string name="order_newest">Nieuwste eerst</string>
-    <string name="order_oldest">Oudste eerst</string>
-    <string name="order_provider">Volgorde aanbieder</string>
 </resources>

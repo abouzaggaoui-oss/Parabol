@@ -190,8 +190,4 @@
     <string name="switch_on">On</string>
     <string name="switch_off">Off</string>
     <string name="watching_hold_hint">Hold OK to remove</string>
-    <string name="order_title">Order</string>
-    <string name="order_newest">Newest first</string>
-    <string name="order_oldest">Oldest first</string>
-    <string name="order_provider">Provider\'s order</string>
 </resources>

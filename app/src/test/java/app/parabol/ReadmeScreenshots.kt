@@ -24,7 +24,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
@@ -236,39 +235,6 @@ class ReadmeScreenshots {
         val vm = demoViewModel()
         Demo.applyAccounts(vm)
         shoot("settings-phone", "build/tvscale") { SettingsScreen(vm, onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {}) }
-    }
-
-    /** The button above the posters changes the order, and the remote stays on it to try the next one. */
-    @Test
-    @Config(qualifiers = TV)
-    fun remoteOrder() {
-        val vm = demoViewModel()
-        val opened = mutableListOf<Int>()
-        val press = withRemote("order-newest") {
-            BrowseScreen(vm, BrowseType.SERIES, onOpen = {}, onOpenTitle = { opened += it }, initialGroupId = "s1")
-        }
-        press(Key.DirectionCenter)
-        assertEquals(listOf(3000), opened)
-        press(Key.DirectionDown)
-        press(Key.DirectionUp) // back on the first row, not further
-        compose.onNodeWithText("Nieuwste eerst").assertIsNotFocused()
-        press(Key.DirectionUp)
-        compose.onNodeWithText("Nieuwste eerst").assertIsFocused()
-        press(Key.DirectionCenter)
-        compose.onNodeWithText("Oudste eerst").assertIsFocused()
-        assertEquals("OLDEST", vm.store.titleOrder)
-        settle()
-        compose.onRoot().captureRoboImage("build/tvscale/order-oldest.png")
-        press(Key.DirectionDown)
-        press(Key.DirectionCenter)
-        assertEquals(2, opened.size)
-        repeat(8) { press(Key.DirectionLeft) }
-        press(Key.DirectionCenter)
-        assertEquals(3015, opened.last()) // the oldest one
-        press(Key.DirectionUp)
-        compose.onNodeWithText("Oudste eerst").assertIsFocused()
-        press(Key.DirectionUp) // on to the groups
-        compose.onNodeWithText("Oudste eerst").assertIsNotFocused()
     }
 
     /** Without anything watched yet there is only the menu. */
@@ -846,11 +812,11 @@ private object Demo {
     )
 
     val movies: List<VodStream> = movieTitles.mapIndexed { i, t ->
-        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}", year = "${2024 - i / 3}")
+        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}")
     }
 
     val series: List<SeriesStream> = seriesTitles.mapIndexed { i, t ->
-        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1", releaseDate = "${2024 - i / 3}-03-01")
+        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
     }
 
     val watching: List<Watching> = listOf(

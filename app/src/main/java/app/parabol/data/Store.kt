@@ -146,11 +146,6 @@ class Store(context: Context) {
         get() = prefs.getString("tvUiSize", "normal") ?: "normal"
         set(v) = prefs.edit().putString("tvUiSize", v).apply()
 
-    // ---- Order of movies and series within a group, see TitleOrder (device preference) ----
-    var titleOrder: String?
-        get() = prefs.getString("titleOrder", null)
-        set(v) = prefs.edit().putString("titleOrder", v).apply()
-
     // ---- How movies are fitted on the screen, see PictureSize (device preference) ----
     var pictureSize: String?
         get() = prefs.getString("pictureSize", null)
