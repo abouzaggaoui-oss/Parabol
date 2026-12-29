@@ -1,5 +1,13 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.11.0
+
+- **Eerst lezen, dan kijken**: een film opent nu een eigen pagina met het verhaal, jaar, duur, score, spelers en de kwaliteit van beeld en geluid. Daarna kies je Afspelen, Verder kijken of Vanaf het begin. Series hebben dezelfde pagina, met per seizoen een rij tegels: van elke aflevering een beeld, de duur, de kwaliteit en waar het over gaat. Wat er staat, hangt af van je aanbieder.
+- **Kwaliteit in beeld**: bij live tv toont de balk onderin ook beeld en geluid, zoals Full HD en Dolby Digital 5.1. Bij films en series staat dat bovenin de speler.
+- **Zoeken met je stem op tv**: de knop Spreek in deed op tv niets en is daar weg. De microfoonknop van de afstandsbediening vult het zoekveld; de cursor staat daar meteen in.
+- **Films zonder foutmelding over geluid**: weigert je tv Dolby, DTS of surround (AUDIO_TRACK_INIT_FAILED), dan speelt Parabol nu vanzelf verder in stereo.
+- **Haperende verbinding**: valt een film of aflevering weg, dan probeert Parabol het tot drie keer opnieuw op dezelfde plek. Lukt dat niet, dan noemt de melding de echte oorzaak.
+
 ## Nieuw in v2.10.0
 
 - **Verder kijken op Home**: films en series waar je middenin zit staan op een rij, met hoeveel minuten er nog over zijn. Heb je een aflevering uit, dan staat de volgende klaar. Houd een kaart lang ingedrukt om hem uit de rij te halen.

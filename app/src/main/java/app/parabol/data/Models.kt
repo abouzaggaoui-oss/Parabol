@@ -1,5 +1,6 @@
 package app.parabol.data
 
+import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
 
 // ---------- Login ----------
@@ -86,7 +87,15 @@ data class SeriesInfoResponse(
 data class SeriesInfoDetail(
     @SerializedName("name") val name: String? = null,
     @SerializedName("plot") val plot: String? = null,
-    @SerializedName("cover") val cover: String? = null
+    @SerializedName("cover") val cover: String? = null,
+    // Text, number or list, depending on the provider; read by TitleInfo.
+    @SerializedName("genre") val genre: JsonElement? = null,
+    @SerializedName(value = "releaseDate", alternate = ["release_date", "releasedate"]) val releaseDate: JsonElement? = null,
+    @SerializedName("rating") val rating: JsonElement? = null,
+    @SerializedName("cast") val cast: JsonElement? = null,
+    @SerializedName("director") val director: JsonElement? = null,
+    @SerializedName("episode_run_time") val runTime: JsonElement? = null,
+    @SerializedName("backdrop_path") val backdrop: JsonElement? = null
 )
 
 data class Episode(
@@ -95,6 +104,8 @@ data class Episode(
     @SerializedName("container_extension") val containerExtension: String? = null,
     @SerializedName("episode_num") val episodeNum: Any? = null,
     @SerializedName("season") val season: Any? = null,
+    /** Story, length and picture/sound of this episode; read by [TitleInfo]. */
+    @SerializedName("info") val info: JsonElement? = null,
     /** Full stream link (M3U accounts). */
     @SerializedName("direct_source") val directSource: String? = null
 ) {

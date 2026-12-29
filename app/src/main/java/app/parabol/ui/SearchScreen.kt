@@ -43,7 +43,7 @@ import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
 import app.parabol.data.VodStream
-import app.parabol.playQueue
+import app.parabol.isTelevision
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -83,7 +83,7 @@ private fun canListen(context: Context) = speechIntent("").resolveActivity(conte
 
 /** Searches channels, movies and series of all visible groups at once, by voice or by typing. */
 @Composable
-fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int) -> Unit, onBack: () -> Unit) {
+fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenMovie: (Int) -> Unit, onOpenSeries: (Int) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val nowSeconds = rememberNowSeconds()
@@ -96,6 +96,8 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int
     val startFocus = remember { FocusRequester() }
     val resultFocus = remember { FocusRequester() }
     var focusResultsTick by remember { mutableIntStateOf(0) }
+    /** Coming back from a title: the remote continues in the results, not at the top. */
+    var returning by remember { mutableStateOf(query.isNotEmpty()) }
 
     // Large lists (tens of thousands of titles) are prepared once, in the background.
     val index by produceState<SearchIndex?>(null, vm.liveStreams, vm.vodStreams, vm.seriesList, vm.hiddenGroups) {
@@ -126,11 +128,16 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int
             delay(150) // still typing
             results = withContext(Dispatchers.Default) { ready.find(query) }
             searched = ready
+            if (returning && results?.isEmpty == false) focusResultsTick++
+            returning = false
         }
     }
     LaunchedEffect(focusResultsTick) { if (focusResultsTick > 0) resultFocus.requestAfterLayout() }
 
-    val listen = remember { canListen(context) }
+    // On TV the remote's own microphone button dictates into the text field. A separate button
+    // did nothing there: Google TV accepts the request but never sends back what was said.
+    val tv = remember { isTelevision(context) }
+    val listen = remember { !tv && canListen(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty()
         spoken = ContentSearch.spokenCandidates(said)
@@ -192,7 +199,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int
             }
             val found = results
             when {
-                found == null -> EmptyBox(stringResource(if (listen) R.string.search_hint_voice else R.string.search_hint_typing))
+                found == null -> EmptyBox(stringResource(if (listen) R.string.search_hint_voice else if (tv) R.string.search_hint_remote else R.string.search_hint_typing))
                 found.isEmpty -> EmptyBox(stringResource(R.string.search_nothing, found.query))
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
                     if (found.live.isNotEmpty()) {
@@ -208,9 +215,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int
                         item(key = "movies") {
                             ResultRow(edge, resultFocus.takeIf { found.live.isEmpty() }) {
                                 items(found.movies, key = { it.streamId }) { m ->
-                                    ResultPoster(vm, m.name, m.streamIcon, "vod:${m.streamId}", wide) {
-                                        playQueue(context, listOf(vm.movieItem(m.streamId, m.name, m.streamIcon, m.containerExtension)), 0)
-                                    }
+                                    ResultPoster(vm, m.name, m.streamIcon, "vod:${m.streamId}", wide) { onOpenMovie(m.streamId) }
                                 }
                             }
                         }

@@ -18,6 +18,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -29,7 +31,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.parabol.data.ContinueWatching
 import app.parabol.data.Store
+import app.parabol.player.PlaybackRetry
 import app.parabol.player.PlayerFactory
+import app.parabol.player.streamQuality
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen player for movies, series episodes and catch-up programmes:
@@ -42,6 +48,7 @@ class PlayerActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
     private var playerView: PlayerView? = null
     private var titleView: TextView? = null
+    private val retry = PlaybackRetry()
 
     private val store by lazy { Store(this) }
     private val positions by lazy { getSharedPreferences("parabol_positions", MODE_PRIVATE) }
@@ -75,6 +82,16 @@ class PlayerActivity : ComponentActivity() {
 
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (PlayerFactory.recoverAudio(exo, error)) return
+                val wait = retry.delayFor(error.errorCode, exo.currentPosition)
+                if (wait != null) {
+                    lifecycleScope.launch {
+                        delay(wait)
+                        // In the background nothing is loaded; onStart tries again.
+                        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) prepareAgain()
+                    }
+                    return
+                }
                 Toast.makeText(
                     this@PlayerActivity,
                     PlayerFactory.describe(this@PlayerActivity, error),
@@ -126,7 +143,8 @@ class PlayerActivity : ComponentActivity() {
                 .build()
         }
         // Resume where the user left off.
-        val startPosition = positions.getLong(resumeKey(queue[startIndex].url), C.TIME_UNSET)
+        val startPosition = if (PlayerQueue.fromStart) 0L
+            else positions.getLong(resumeKey(queue[startIndex].url), C.TIME_UNSET)
         exo.setMediaItems(mediaItems, startIndex, startPosition)
         exo.prepare()
         exo.playWhenReady = true
@@ -147,6 +165,18 @@ class PlayerActivity : ComponentActivity() {
         }
         titleView = title
         topBar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val quality = TextView(this).apply {
+            setTextColor(Color.parseColor("#CCFFFFFF"))
+            textSize = 14f
+            val space = (16 * resources.displayMetrics.density).toInt()
+            setPadding(space, 0, space, 0)
+        }
+        topBar.addView(quality)
+        exo.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                quality.text = exo.streamQuality()?.labels.orEmpty().joinToString("  ·  ")
+            }
+        })
         topBar.addView(Button(this).apply {
             text = getString(R.string.load_subtitles)
             setOnClickListener { subtitlePicker.launch(arrayOf("*/*")) }
@@ -269,7 +299,13 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        prepareAgain()
         player?.play()
+    }
+
+    /** Continues at the same position after an error; does nothing when there was none. */
+    private fun prepareAgain() {
+        player?.takeIf { it.playerError != null }?.prepare()
     }
 
     override fun onDestroy() {

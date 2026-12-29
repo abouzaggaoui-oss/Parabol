@@ -79,7 +79,9 @@ import app.parabol.R
 import app.parabol.data.EpgListing
 import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
+import app.parabol.data.MediaQuality
 import app.parabol.player.PlayerFactory
+import app.parabol.player.streamQuality
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -123,6 +125,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     var exo by remember { mutableStateOf<ExoPlayer?>(null) }
     val tsFallbackTried = remember { mutableSetOf<String>() }
     val videoPlaceholder = LocalLiveVideoPlaceholder.current
+    val qualityPlaceholder = LocalLiveQualityPlaceholder.current
 
     // ---- Focus ----
     val firstChannelFocus = remember { FocusRequester() }
@@ -151,6 +154,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     fun ensurePlayer(): ExoPlayer = exo ?: PlayerFactory.create(context).also { player ->
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (PlayerFactory.recoverAudio(player, error)) return
                 // Fell too far behind a live HLS stream: jump back to live.
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     player.seekToDefaultPosition()
@@ -476,6 +480,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
                         session = session,
                         nowSeconds = nowSeconds,
                         bannerTick = bannerTick,
+                        currentQuality = { qualityPlaceholder ?: exo?.streamQuality() },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 } else if (!wide) {
@@ -536,19 +541,29 @@ private fun FullscreenControls(bannerTick: Int, onZap: (Int) -> Unit, onShowBann
     )
 }
 
-/** Channel + current programme at the bottom of the full-screen video, for 3 seconds. */
+/** Channel, current programme, picture and sound at the bottom of the full-screen video, for 3 seconds. */
 @Composable
 private fun LiveBanner(
     vm: MainViewModel,
     session: LiveSession?,
     nowSeconds: Long,
     bannerTick: Int,
+    currentQuality: () -> MediaQuality?,
     modifier: Modifier
 ) {
     var visible by remember { mutableStateOf(false) }
+    var quality by remember { mutableStateOf<MediaQuality?>(null) }
     LaunchedEffect(bannerTick) {
         if (bannerTick > 0) {
+            quality = currentQuality()
             visible = true
+            // A channel that is still starting: wait for its picture, then show that for a while too.
+            var waited = 0
+            while (quality == null && waited < 8_000) {
+                delay(250)
+                waited += 250
+                quality = currentQuality()
+            }
             delay(3_000)
             visible = false
         }
@@ -614,6 +629,7 @@ private fun LiveBanner(
                         )
                     }
                 }
+                QualityLabels(quality, Modifier.padding(start = 16.dp))
             }
         }
     }

@@ -16,7 +16,7 @@ Belangrijk: Parabol bevat geen zenders, films, series of afspeellijsten en verko
 Functies
 • Live tv met groepen, zoeken en een tijdlijn van de tv-gids
 • Blijf kijken terwijl je door de zenders bladert
-• Films en series met seizoenen en afleveringen, en verder kijken waar je was
+• Films en series met verhaal, kwaliteit van beeld en geluid, en verder kijken waar je was
 • Zoeken in alle zenders, films en series, ook met je stem
 • Favorieten
 • Groepen kiezen per land of per groep
@@ -39,7 +39,7 @@ Important: Parabol does not include any channels, movies, series or playlists an
 Features
 • Live TV with groups, search and a TV guide timeline
 • Keep watching while you browse channels
-• Movies and series with seasons and episodes, resume where you left off
+• Movies and series with story, picture and sound quality, and resume where you left off
 • Search all channels, movies and series, also by voice
 • Favorites
 • Choose groups per country or per group

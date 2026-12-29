@@ -34,6 +34,9 @@ val LocalArtworkOverride = staticCompositionLocalOf<((String?) -> Painter?)?> { 
  */
 val LocalLiveVideoPlaceholder = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
+/** Picture and sound shown with [LocalLiveVideoPlaceholder]. Always null in the app itself. */
+val LocalLiveQualityPlaceholder = staticCompositionLocalOf<app.parabol.data.MediaQuality?> { null }
+
 /**
  * Poster, cover or channel logo loaded from the provider. When there is no image, or it
  * can't be loaded, [fallbackText] (e.g. the movie title) is shown instead of an empty tile.
