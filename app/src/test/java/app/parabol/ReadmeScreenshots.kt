@@ -488,7 +488,7 @@ private object Demo {
         Ch("Horizon", "1", listOf("Wereldkeuken" to 45, "Verre Kusten" to 60, "Horizon Journaal" to 30, "Sterrenkijkers" to 60, "Nachtvlucht" to 90)),
         Ch("Studio Noord", "1", listOf("Noorderlicht" to 60, "Kunst & Kraam" to 30, "Muziek in de Molen" to 60, "Gesprek van de Dag" to 45)),
         Ch("Lumen 3", "1", listOf("Jong Geleerd" to 30, "Muziekquiz" to 45, "De Werkplaats" to 60, "Filmhuis" to 90)),
-        Ch("Polder TV", "1", listOf("Boer zoekt Bouwer" to 60, "Fietsroutes" to 30, "Polderpraat Extra" to 45, "Laat op de Dijk" to 60)),
+        Ch("Polder TV", "1", listOf("Bouwen aan de Dijk" to 60, "Fietsroutes" to 30, "Polderpraat Extra" to 45, "Laat op de Dijk" to 60)),
         Ch("Ster 8", "1", listOf("Kookduel" to 45, "Huizenjacht" to 60, "Ster Journaal" to 20, "Comedyavond" to 70)),
         Ch("Delta 24", "2", listOf("Nieuws van het Uur" to 30, "Delta Vandaag" to 60, "Het Debat" to 45, "Weer & Verkeer" to 15, "Nieuws van het Uur" to 30)),
         Ch("Kompas Nieuws", "2", listOf("Kompas Ochtend" to 90, "Economie Kort" to 30, "Kompas Middag" to 60, "Achtergrond" to 45)),

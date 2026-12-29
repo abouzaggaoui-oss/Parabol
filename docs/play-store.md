@@ -9,9 +9,9 @@ Parabol
 
 ## Volledige beschrijving (NL)
 
-Parabol is een overzichtelijke speler voor je telefoon en Google TV. Je logt in met de gegevens van je eigen aanbieder (Xtream Codes API) of plakt de link van je afspeellijst (M3U), en kijkt live tv, films en series in één app.
+Parabol is een overzichtelijke speler voor je telefoon en Google TV. Je logt in met de gegevens van je eigen aanbieder (Xtream) of plakt de link van je afspeellijst (M3U), en kijkt live tv, films en series in één app.
 
-Belangrijk: Parabol bevat geen zenders, films, series of afspeellijsten en verkoopt geen abonnementen. Je hebt een eigen, geldig abonnement nodig bij een aanbieder die de Xtream Codes API of een M3U-afspeellijst levert. Parabol is niet verbonden aan een aanbieder of omroep.
+Belangrijk: Parabol bevat geen zenders, films, series of afspeellijsten en verkoopt geen abonnementen. Je hebt een eigen, geldig abonnement nodig bij een aanbieder die een Xtream-login of een M3U-afspeellijst levert. Parabol is niet verbonden aan een aanbieder of omroep.
 
 Functies
 • Live tv met groepen, zoeken en een tijdlijn van de tv-gids
@@ -29,9 +29,9 @@ Privacy: Parabol verzamelt geen gegevens en heeft geen advertenties. Je gegevens
 
 ## Full description (EN)
 
-Parabol is a clean player for your phone and Google TV. Sign in with the details of your own provider (Xtream Codes API) or paste your playlist link (M3U), and watch live TV, movies and series in one app.
+Parabol is a clean player for your phone and Google TV. Sign in with the details of your own provider (Xtream) or paste your playlist link (M3U), and watch live TV, movies and series in one app.
 
-Important: Parabol does not include any channels, movies, series or playlists and does not sell subscriptions. You need your own valid subscription with a provider that offers the Xtream Codes API or an M3U playlist. Parabol is not affiliated with any provider or broadcaster.
+Important: Parabol does not include any channels, movies, series or playlists and does not sell subscriptions. You need your own valid subscription with a provider that offers an Xtream login or an M3U playlist. Parabol is not affiliated with any provider or broadcaster.
 
 Features
 • Live TV with groups, search and a TV guide timeline

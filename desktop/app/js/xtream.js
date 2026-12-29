@@ -1,4 +1,4 @@
-/* Parabol Desktop — Xtream Codes API client. */
+/* Parabol Desktop — Xtream API client. */
 
 const Xtream = {
   base: '',

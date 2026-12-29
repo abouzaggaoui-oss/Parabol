@@ -4,7 +4,7 @@ import java.text.Normalizer
 
 /**
  * Search in names of channels, movies and series, for typed and for spoken text. Speech
- * recognition writes "npo een" or "rtl vier" where the list says "NL | NPO 1 HD" or "RTL4",
+ * recognition writes "lumen een" or "kade vier" where the list says "NL | Lumen 1 HD" or "KADE4",
  * so both sides are brought to the same form first.
  */
 object ContentSearch {
@@ -32,7 +32,7 @@ object ContentSearch {
     private fun score(e: Entry<*>, text: String, words: List<String>, joined: String): Int? = when {
         e.text == text -> 0
         " ${e.text} ".contains(" $text ") -> 1
-        // A number has to be the whole word: "npo 1" is not "npo 10".
+        // A number has to be the whole word: "lumen 1" is not "lumen 10".
         words.all { w -> if (w[0].isDigit()) w in e.words else e.words.any { it.startsWith(w) } } -> 2
         joined.length >= 4 && !joined.last().isDigit() && e.joined.contains(joined) -> 3
         else -> null
