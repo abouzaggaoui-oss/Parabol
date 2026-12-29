@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.12.0
 
 - **Geluid bij films hersteld**: weigerde een tv het geluid, dan speelde de film in v2.11.0 verder zonder geluid in plaats van in stereo.
 - **Kwaliteit vóór het afspelen**: geeft je aanbieder de kwaliteit niet door, dan leest Parabol die nu uit het begin van de film of aflevering.
