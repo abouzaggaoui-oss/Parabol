@@ -41,3 +41,29 @@ jobs:
         with:
           name: Parabol-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Only when started by hand: a test version signed with the Parabol key, so it installs
+      # over the released app and keeps accounts and favorites. Not a release.
+      - name: Build signed test APK
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/parabol-release.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/parabol-release.jks"
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$ANDROID_KEYSTORE_PATH"
+          EXPECTED="d64b181b3e6c7415e4dfe3a5c8194147337e9fa52167f8b765e944ad5cbef99d"
+          APKSIGNER=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner
+          $APKSIGNER verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -q "SHA-256 digest: $EXPECTED" \
+            || { echo "::error title=Wrong signing key::APK fingerprint does not match the registered key"; exit 1; }
+
+      - name: Upload signed test APK
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parabol-signed-test-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
