@@ -65,7 +65,7 @@ enum class MainTab(val route: String, @StringRes val label: Int, val icon: Image
 /** Distance from the screen edge on wide screens (TVs may cut off the outer few percent). */
 val WidePadding = 48.dp
 
-/** What the remote points at is always filled white; amber only marks what is selected or on now. */
+/** What the remote points at is always filled white; the accent colour only marks what is selected or on now. */
 val FocusFill = Color(0xFFF4F2EE)
 val FocusInk = Color(0xFF0B0C14)
 val PillFill = Color(0xD134314A)
@@ -77,7 +77,7 @@ fun InteractionSource.isRemoteFocused(): Boolean {
     return focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
 }
 
-/** Rounded button used on top of the video: white when focused, amber when [selected] or [primary]. */
+/** Rounded button used on top of the video: white when focused, accent colour when [selected] or [primary]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Pill(

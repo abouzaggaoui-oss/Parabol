@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.parabol.Accent
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
@@ -51,7 +52,7 @@ fun AccountsScreen(vm: MainViewModel, onOpen: (String) -> Unit, onAdd: () -> Uni
             .background(NightBg)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(Color(0xFFF5B841).copy(alpha = 0.10f), Color.Transparent),
+                    colors = listOf(Accent.copy(alpha = 0.10f), Color.Transparent),
                     center = Offset(0f, 0f),
                     radius = 900f
                 )

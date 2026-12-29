@@ -30,7 +30,7 @@ SCREENS.settings = () => {
         h('div.grow', null,
           h('div', { style: { fontWeight: 600 }, text: p.name }),
           h('div.hint.ellipsis', { text: p.kind === 'm3u' ? `M3U · ${p.baseUrl}` : `${p.username} · ${p.baseUrl}` })),
-        isActive ? h('span.amber', { style: { fontWeight: 600, marginRight: '8px' }, text: 'Actief' })
+        isActive ? h('span.accent', { style: { fontWeight: 600, marginRight: '8px' }, text: 'Actief' })
           : h('button.btn.btn-outline', { onclick: () => { activateProfile(p.id); openHome(); } }, 'Wissel naar dit account'),
         h('button.btn.btn-text', {
           onclick: () => confirmDialog(`${p.name} verwijderen?`,
@@ -48,7 +48,7 @@ SCREENS.settings = () => {
       h('div.grow', null,
         h('div', { text: 'Groepen beheren' }),
         h('div.hint', { text: 'Kies welke landen en groepen je ziet bij Live tv, Films en Series.' }),
-        total ? h('div.amber', { style: { fontSize: '13px', marginTop: '2px' }, text: `${total - hidden} van ${total} groepen zichtbaar` }) : null),
+        total ? h('div.accent', { style: { fontSize: '13px', marginTop: '2px' }, text: `${total - hidden} van ${total} groepen zichtbaar` }) : null),
       icon('chevron'))));
 
     // ---- Last channel playing behind the menus ----

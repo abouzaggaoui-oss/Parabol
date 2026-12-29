@@ -28,18 +28,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.parabol.ui.*
 
-// Parabol palette: dusk + signal amber
+// Parabol palette: dusk + the orange-pink from the middle of the logo
 val NightBg = Color(0xFF0B0C14)
 val NightSurface = Color(0xFF191827)
 val NightSurfaceHigh = Color(0xFF2C2A40)
-val SignalAmber = Color(0xFFF5B841)
+val Accent = Color(0xFFFF5C58)
 val TextPrimary = Color(0xFFF4F2EE)
 val TextSecondary = Color(0xFFB9B5C4)
 
 internal val ParabolColors = darkColorScheme(
-    primary = SignalAmber,
-    onPrimary = Color(0xFF231A05),
-    secondary = SignalAmber,
+    primary = Accent,
+    onPrimary = Color(0xFF26060C),
+    secondary = Accent,
     background = NightBg,
     onBackground = TextPrimary,
     surface = NightSurface,

@@ -87,8 +87,8 @@ import kotlin.math.roundToInt
 /** Width of the channel column in the guide timeline. The time ruler uses the same value. */
 private val ChannelColumnWidth = 220.dp
 
-/** Amber glass: what is on now. */
-private val LiveBlock = Color(0xD9574532)
+/** Accent-tinted glass: what is on now. */
+private val LiveBlock = Color(0xD95E2B3A)
 
 /**
  * Live TV: the channel keeps playing behind the guide.
