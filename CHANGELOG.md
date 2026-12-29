@@ -1,5 +1,9 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Films zonder foutmelding over geluid**: weigert je tv Dolby, DTS of surround (AUDIO_TRACK_INIT_FAILED), dan speelt Parabol nu vanzelf verder in stereo.
+
 ## Nieuw in v2.10.0
 
 - **Verder kijken op Home**: films en series waar je middenin zit staan op een rij, met hoeveel minuten er nog over zijn. Heb je een aflevering uit, dan staat de volgende klaar. Houd een kaart lang ingedrukt om hem uit de rij te halen.

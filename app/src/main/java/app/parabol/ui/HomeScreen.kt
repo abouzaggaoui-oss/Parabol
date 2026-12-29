@@ -527,7 +527,8 @@ private fun rememberMutedPreview(vm: MainViewModel, channel: LiveStream?): Muted
             when (event) {
                 // RESUMED: the screen we came from is gone, and so is its stream.
                 Lifecycle.Event.ON_RESUME -> visible = true
-                Lifecycle.Event.ON_STOP -> { visible = false; preview.stop() }
+                // PAUSE and not STOP: that comes only after a movie has already started.
+                Lifecycle.Event.ON_PAUSE -> { visible = false; preview.stop() }
                 else -> Unit
             }
         }
@@ -548,7 +549,9 @@ private fun rememberMutedPreview(vm: MainViewModel, channel: LiveStream?): Muted
         val url = vm.liveUrl(streamId)
         if (url.isBlank()) return@LaunchedEffect
         preview.player = PlayerFactory.create(context).apply {
-            volume = 0f
+            // Never heard, so it leaves the audio output of the device alone.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = vm.liveRepeatMode
             addListener(object : Player.Listener {
                 private var triedTs = false

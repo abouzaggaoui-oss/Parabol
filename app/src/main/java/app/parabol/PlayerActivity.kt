@@ -75,6 +75,7 @@ class PlayerActivity : ComponentActivity() {
 
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (PlayerFactory.recoverAudio(exo, error)) return
                 Toast.makeText(
                     this@PlayerActivity,
                     PlayerFactory.describe(this@PlayerActivity, error),

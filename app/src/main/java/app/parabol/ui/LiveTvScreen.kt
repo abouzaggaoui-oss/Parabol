@@ -151,6 +151,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     fun ensurePlayer(): ExoPlayer = exo ?: PlayerFactory.create(context).also { player ->
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                if (PlayerFactory.recoverAudio(player, error)) return
                 // Fell too far behind a live HLS stream: jump back to live.
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     player.seekToDefaultPosition()
