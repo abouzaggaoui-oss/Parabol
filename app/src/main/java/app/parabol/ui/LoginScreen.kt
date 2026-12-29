@@ -1,5 +1,7 @@
 package app.parabol.ui
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.parabol.MainViewModel
 import app.parabol.R
-import app.parabol.SignalAmber
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,13 +48,12 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "Parabol",
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
-            color = SignalAmber
-        )
-        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
+            Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(56.dp))
+            Spacer(Modifier.width(14.dp))
+            Image(painterResource(R.drawable.ic_wordmark), contentDescription = "Parabol", modifier = Modifier.height(30.dp))
+        }
+        Spacer(Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.login_title),
             style = MaterialTheme.typography.bodyLarge,

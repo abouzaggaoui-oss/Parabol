@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
@@ -131,7 +130,7 @@ fun TopNav(vm: MainViewModel, current: MainTab, nowSeconds: Long, onOpen: (Strin
         Image(
             painterResource(R.drawable.ic_logo),
             contentDescription = "Parabol",
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(16.dp))
         MainTab.entries.forEach { tab -> TopNavItem(tab, tab == current) { onOpen(tab.route) } }

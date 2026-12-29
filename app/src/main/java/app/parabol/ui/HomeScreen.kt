@@ -179,7 +179,7 @@ private fun PhoneHeader(onOpen: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.Image(
             painterResource(R.drawable.ic_logo), contentDescription = "Parabol",
-            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp))
+            modifier = Modifier.size(40.dp)
         )
         Spacer(Modifier.weight(1f))
         Pill(onClick = { onOpen("accounts") }, icon = Icons.Default.Person, contentDescription = stringResource(R.string.accounts_switch))

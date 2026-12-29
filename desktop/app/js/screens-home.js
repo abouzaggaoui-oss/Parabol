@@ -51,7 +51,7 @@ SCREENS.login = (params) => {
 
   const el = h('div.login', null,
     h('div.login-card', null,
-      h('div.login-brand', null, h('img', { src: 'img/logo.svg', alt: '' }), h('div.name', { text: 'Parabol' })),
+      h('div.login-brand', null, h('img', { src: 'img/logo.svg', alt: '' }), h('img.wordmark', { src: 'img/wordmark.svg', alt: 'Parabol' })),
       h('div.muted', { text: adding ? 'Voeg een extra account toe.' : 'Verbind met je aanbieder.' }),
       h('label', { text: 'Naam voor dit account' }), name,
       kindRow,
@@ -222,7 +222,7 @@ SCREENS.accounts = () => {
 
   el.appendChild(h('div.home-header', null,
     h('img', { src: 'img/logo.svg', alt: '' }),
-    h('div.name', { text: 'Parabol' }),
+    h('img.wordmark', { src: 'img/wordmark.svg', alt: 'Parabol' }),
     h('div.grow'),
     clockEl(),
     iconButton('settings', 'Instellingen', () => Router.go('settings'))));
