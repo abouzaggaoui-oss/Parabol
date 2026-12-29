@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
-import app.parabol.playSingle
+import app.parabol.playQueue
 
 enum class BrowseType { MOVIES, SERIES }
 
@@ -107,7 +107,7 @@ fun BrowseScreen(
     LaunchedEffect(focusItemsTick) { if (focusItemsTick > 0) firstItemFocus.requestAfterLayout() }
 
     val open: (BrowseItem) -> Unit = { item ->
-        if (isMovies) playSingle(context, vm.movieUrl(item.id, item.extension), item.name)
+        if (isMovies) playQueue(context, listOf(vm.movieItem(item.id, item.name, item.image, item.extension)), 0)
         else onOpenSeries(item.id)
     }
 

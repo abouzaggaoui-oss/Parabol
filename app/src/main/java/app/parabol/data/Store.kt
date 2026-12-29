@@ -92,6 +92,7 @@ class Store(context: Context) {
             .remove("favorites_$id")
             .remove("hiddenGroups_$id")
             .remove("epgOffset_$id")
+            .remove(watchingKey(id))
             .apply()
         if (activeProfileId == id) {
             activeProfileId = getProfiles().firstOrNull()?.id ?: ""
@@ -190,6 +191,19 @@ class Store(context: Context) {
         val id = activeProfileId
         if (id.isBlank()) return
         prefs.edit().putStringSet("favorites_$id", value).apply()
+    }
+
+    // ---- Continue watching (scoped to the active profile), last watched first ----
+    fun watchingKey(profileId: String = activeProfileId) = "watching_$profileId"
+
+    fun getWatching(): List<Watching> {
+        val json = prefs.getString(watchingKey(), null) ?: return emptyList()
+        return runCatching { gson.fromJson(json, Array<Watching>::class.java).toList() }.getOrDefault(emptyList())
+    }
+
+    fun setWatching(value: List<Watching>) {
+        if (activeProfileId.isBlank()) return
+        prefs.edit().putString(watchingKey(), gson.toJson(value)).apply()
     }
 
     // ---- Hidden groups (scoped to the active profile) ----

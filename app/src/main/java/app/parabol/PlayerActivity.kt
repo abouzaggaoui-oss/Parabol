@@ -27,6 +27,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import app.parabol.data.ContinueWatching
+import app.parabol.data.Store
 import app.parabol.player.PlayerFactory
 
 /**
@@ -41,6 +43,7 @@ class PlayerActivity : ComponentActivity() {
     private var playerView: PlayerView? = null
     private var titleView: TextView? = null
 
+    private val store by lazy { Store(this) }
     private val positions by lazy { getSharedPreferences("parabol_positions", MODE_PRIVATE) }
 
     private val subtitlePicker =
@@ -93,6 +96,9 @@ class PlayerActivity : ComponentActivity() {
                 if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) {
                     val finished = reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
                     savePosition(oldPosition.mediaItemIndex, oldPosition.positionMs, finished)
+                    PlayerQueue.items.getOrNull(newPosition.mediaItemIndex)?.watching?.let {
+                        store.setWatching(ContinueWatching.movedTo(store.getWatching(), it))
+                    }
                 }
             }
         })
@@ -179,12 +185,23 @@ class PlayerActivity : ComponentActivity() {
         val url = PlayerQueue.items.getOrNull(index)?.url ?: return
         val key = resumeKey(url)
         val duration = if (index == exo.currentMediaItemIndex) exo.duration else C.TIME_UNSET
-        val nearEnd = duration != C.TIME_UNSET && positionMs > duration - 120_000
-        if (finished || positionMs < 30_000 || nearEnd) {
+        val nearEnd = duration != C.TIME_UNSET && ContinueWatching.atEnd(positionMs, duration)
+        if (finished || !ContinueWatching.started(positionMs) || nearEnd) {
             positions.edit().remove(key).apply() // barely started, or finished: start fresh next time
         } else {
             positions.edit().putLong(key, positionMs).apply()
         }
+    }
+
+    /** Playback stops here: keeps the "Continue watching" row on Home up to date. */
+    private fun saveWatching() {
+        val exo = player ?: return
+        val index = exo.currentMediaItemIndex
+        val item = PlayerQueue.items.getOrNull(index)?.watching ?: return
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        val next = PlayerQueue.items.getOrNull(index + 1)?.watching
+        val stopped = item.copy(positionMs = exo.currentPosition, durationMs = duration)
+        store.setWatching(ContinueWatching.stopped(store.getWatching(), stopped, next))
     }
 
     /** Attaches a user-picked SRT/VTT file to the current item, keeping position. */
@@ -245,6 +262,7 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         player?.let { exo ->
             savePosition(exo.currentMediaItemIndex, exo.currentPosition)
+            saveWatching()
             exo.pause()
         }
     }

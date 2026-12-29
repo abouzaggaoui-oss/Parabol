@@ -147,4 +147,11 @@
     <string name="search_hint_voice">Choose Speak and say what you want to watch, or type it.</string>
     <string name="search_hint_typing">Type the name of a channel, movie or series.</string>
     <string name="search_nothing">Nothing found for “%1$s”.</string>
+    <!-- Continue watching -->
+    <string name="watching_title">Continue watching: movies and series</string>
+    <string name="watching_minutes_left">%1$d min left</string>
+    <string name="watching_episode">S%1$s E%2$s</string>
+    <string name="watching_episode_next">Next: S%1$s E%2$s</string>
+    <string name="watching_remove">Remove from Continue watching</string>
+    <string name="watching_remove_message">It disappears from Continue watching. You can still find it under Movies or Series.</string>
 </resources>

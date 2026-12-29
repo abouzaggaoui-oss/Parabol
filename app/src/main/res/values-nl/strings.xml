@@ -147,4 +147,11 @@
     <string name="search_hint_voice">Kies Spreek in en zeg wat je wilt kijken, of typ het.</string>
     <string name="search_hint_typing">Typ de naam van een zender, film of serie.</string>
     <string name="search_nothing">Niets gevonden voor ‘%1$s’.</string>
+    <!-- Continue watching -->
+    <string name="watching_title">Verder kijken: films en series</string>
+    <string name="watching_minutes_left">nog %1$d min</string>
+    <string name="watching_episode">S%1$s A%2$s</string>
+    <string name="watching_episode_next">Volgende: S%1$s A%2$s</string>
+    <string name="watching_remove">Verwijderen uit Verder kijken</string>
+    <string name="watching_remove_message">Deze verdwijnt uit Verder kijken. Je vindt hem nog wel bij Films of Series.</string>
 </resources>

@@ -38,7 +38,6 @@ import app.parabol.data.EpgListing
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
 import app.parabol.data.VodStream
-import app.parabol.PlayerQueue
 import app.parabol.playQueue
 import app.parabol.playSingle
 import java.text.SimpleDateFormat
@@ -106,9 +105,7 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int) {
             }
         }
 
-        val seasons = info.episodes?.toSortedMap(compareBy<String> { it.toIntOrNull() ?: 0 })
-        seasons?.forEach { (seasonNumber, unsortedEpisodes) ->
-            val episodes = unsortedEpisodes.sortedBy { it.episodeNumber.toIntOrNull() ?: Int.MAX_VALUE }
+        info.seasonsInOrder().forEach { (seasonNumber, episodes) ->
             item(key = "season-$seasonNumber") {
                 Text(
                     text = stringResource(R.string.season, seasonNumber) +
@@ -119,21 +116,13 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int) {
                     modifier = Modifier.padding(top = 12.dp)
                 )
             }
-            itemsIndexed(episodes, key = { _, ep -> "ep-${ep.id}" }) { epIndex, ep ->
+            items(episodes, key = { "ep-${it.id}" }) { ep ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .tvClickable {
-                            playQueue(
-                                context,
-                                episodes.map {
-                                    PlayerQueue.Item(
-                                        vm.episodeUrl(it.id, it.containerExtension),
-                                        it.title ?: ""
-                                    )
-                                },
-                                epIndex
-                            )
+                            val queue = vm.episodeItems(seriesId)
+                            playQueue(context, queue, queue.indexOfFirst { it.watching?.episodeId == ep.id })
                         }
                 ) {
                     Row(

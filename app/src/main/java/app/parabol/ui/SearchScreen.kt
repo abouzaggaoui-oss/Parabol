@@ -43,7 +43,7 @@ import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
 import app.parabol.data.VodStream
-import app.parabol.playSingle
+import app.parabol.playQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -209,7 +209,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenSeries: (Int
                             ResultRow(edge, resultFocus.takeIf { found.live.isEmpty() }) {
                                 items(found.movies, key = { it.streamId }) { m ->
                                     ResultPoster(vm, m.name, m.streamIcon, "vod:${m.streamId}", wide) {
-                                        playSingle(context, vm.movieUrl(m.streamId, m.containerExtension), m.name)
+                                        playQueue(context, listOf(vm.movieItem(m.streamId, m.name, m.streamIcon, m.containerExtension)), 0)
                                     }
                                 }
                             }
