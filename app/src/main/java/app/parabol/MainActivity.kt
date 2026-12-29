@@ -84,11 +84,6 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
         }
     }
 
-    /** Opens the page of a random movie (or series). */
-    val surprise: (Boolean) -> Unit = { movies ->
-        vm.surprise(movies)?.let { nav.navigate((if (movies) "movieDetail/" else "seriesDetail/") + it + "?random=true") }
-    }
-
     NavHost(
         navController = nav,
         enterTransition = { fadeIn(tween(200)) },
@@ -124,7 +119,7 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
             )
         }
         composable("home") {
-            HomeScreen(vm = vm, onOpen = open, onSurprise = surprise)
+            HomeScreen(vm = vm, onOpen = open)
         }
         composable("search") {
             SearchScreen(
@@ -153,21 +148,13 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
                 onOpenTitle = { id -> nav.navigate("seriesDetail/$id") }
             )
         }
-        composable("movieDetail/{streamId}?random={random}") { backStack ->
+        composable("movieDetail/{streamId}") { backStack ->
             val id = backStack.arguments?.getString("streamId")?.toIntOrNull() ?: return@composable
-            val random = backStack.arguments?.getString("random") == "true"
-            MovieDetailScreen(
-                vm = vm, streamId = id, onBack = { nav.popBackStack() },
-                onAnother = if (random) ({ nav.popBackStack(); surprise(true) }) else null
-            )
+            MovieDetailScreen(vm = vm, streamId = id, onBack = { nav.popBackStack() })
         }
-        composable("seriesDetail/{seriesId}?random={random}") { backStack ->
+        composable("seriesDetail/{seriesId}") { backStack ->
             val id = backStack.arguments?.getString("seriesId")?.toIntOrNull() ?: return@composable
-            val random = backStack.arguments?.getString("random") == "true"
-            SeriesDetailScreen(
-                vm = vm, seriesId = id, onBack = { nav.popBackStack() },
-                onAnother = if (random) ({ nav.popBackStack(); surprise(false) }) else null
-            )
+            SeriesDetailScreen(vm = vm, seriesId = id, onBack = { nav.popBackStack() })
         }
         composable("epg/{streamId}") { backStack ->
             val id = backStack.arguments?.getString("streamId")?.toIntOrNull() ?: return@composable

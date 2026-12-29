@@ -162,12 +162,6 @@
     <string name="duration_hours">%1$d u %2$d min</string>
     <string name="search_hint_remote">Druk op de microfoonknop van je afstandsbediening en zeg wat je zoekt, of typ het.</string>
     <string name="title_quality_reading">Beeld en geluid ophalen…</string>
-    <string name="surprise_title">Geen idee wat je wilt kijken?</string>
-    <string name="surprise_movie">Verras me met een film</string>
-    <string name="surprise_series">Verras me met een serie</string>
-    <string name="surprise_another">Iets anders</string>
     <string name="watching_empty">Films en series die je start, komen hier te staan. Zo ga je verder waar je was.</string>
-    <string name="new_titles">Nieuw toegevoegd</string>
-    <string name="new_movie">Film</string>
-    <string name="new_series">Serie</string>
+    <string name="because_title">Omdat je %1$s keek</string>
 </resources>

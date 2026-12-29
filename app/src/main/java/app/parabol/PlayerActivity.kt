@@ -115,7 +115,8 @@ class PlayerActivity : ComponentActivity() {
             }
         })
 
-        val root = FrameLayout(this)
+        // Bars around a wide movie are real black, not the dark blue of the menus.
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val view = PlayerView(this)
         view.player = exo
         view.setShowSubtitleButton(true) // built-in subtitle/audio track selection
@@ -223,6 +224,7 @@ class PlayerActivity : ComponentActivity() {
         val next = PlayerQueue.items.getOrNull(index + 1)?.watching
         val stopped = item.copy(positionMs = exo.currentPosition, durationMs = duration)
         store.setWatching(ContinueWatching.stopped(store.getWatching(), stopped, next))
+        if (ContinueWatching.started(stopped.positionMs)) store.setWatched(ContinueWatching.watched(store.getWatched(), item))
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

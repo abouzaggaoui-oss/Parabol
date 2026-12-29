@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -48,9 +47,9 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-/** Start screen: go on with what you were watching, see what is new, or be surprised. Nothing plays here by itself. */
+/** Start screen: go on with what you were watching, or pick something like it. Nothing plays here by itself. */
 @Composable
-fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, onOpen: (String) -> Unit) {
+fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val nowSeconds = rememberNowSeconds()
     // A series first needs its episode list; [continuing] marks the card meanwhile.
@@ -76,15 +75,12 @@ fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, on
     removing?.let { item ->
         RemoveWatchingDialog(item, onDismiss = { removing = null }) { vm.removeWatching(item.key); removing = null }
     }
-    val hasMovies = vm.vodStreams.isNotEmpty()
-    val hasSeries = vm.seriesList.isNotEmpty()
-    LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups) { vm.updateNewTitles() }
+    LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups, vm.watched, vm.watching) { vm.updateBecause() }
     LaunchedEffect(nowSeconds / 3600) { vm.refreshOldTitles() }
 
     /** What was opened from here: coming back, the remote continues there. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    val keys = vm.watching.map { "watching:${it.key}" } + vm.newTitles.map { "new:${it.key}" } +
-        listOfNotNull("surprise:movie".takeIf { hasMovies }, "surprise:series".takeIf { hasSeries })
+    val keys = vm.watching.map { "watching:${it.key}" } + vm.because?.titles.orEmpty().map { "because:${it.key}" }
     val start = opened?.takeIf { it in keys } ?: keys.firstOrNull()
     val first = rememberFirstItemFocus(ready = start != null)
     val focusOf: (String) -> FocusRequester? = { key -> first.takeIf { key == start } }
@@ -114,61 +110,24 @@ fun HomeScreen(vm: MainViewModel, onSurprise: (movies: Boolean) -> Unit = {}, on
                         ) { opened = key; continueWith(item) }
                     }
                 }
-                if (vm.newTitles.isNotEmpty()) {
-                    RowTitle(stringResource(R.string.new_titles), Modifier.padding(start = edge, top = 12.dp, bottom = 4.dp))
+                vm.because?.let { because ->
+                    RowTitle(stringResource(R.string.because_title, because.title), Modifier.padding(start = edge, end = edge, top = 12.dp, bottom = 4.dp))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        items(vm.newTitles, key = { it.key }) { item ->
-                            val key = "new:${item.key}"
-                            PosterTile(
-                                TitleText.clean(item.name), item.image,
-                                stringResource(if (item.isMovie) R.string.new_movie else R.string.new_series),
-                                if (wide) 150.dp else 128.dp, edge, focusOf(key)
-                            ) { opened = key; onOpen((if (item.isMovie) "movieDetail/" else "seriesDetail/") + item.id) }
-                        }
-                    }
-                }
-                if (hasMovies || hasSeries) {
-                    RowTitle(stringResource(R.string.surprise_title), Modifier.padding(start = edge, top = 12.dp, bottom = 10.dp))
-                    Row(
-                        Modifier.padding(horizontal = edge).widthIn(max = 620.dp).height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (hasMovies) SurpriseTile(stringResource(R.string.surprise_movie), focusOf("surprise:movie"), Modifier.weight(1f)) {
-                            opened = "surprise:movie"; onSurprise(true)
-                        }
-                        if (hasSeries) SurpriseTile(stringResource(R.string.surprise_series), focusOf("surprise:series"), Modifier.weight(1f)) {
-                            opened = "surprise:series"; onSurprise(false)
+                        items(because.titles, key = { it.key }) { item ->
+                            val key = "because:${item.key}"
+                            PosterTile(TitleText.clean(item.name), item.image, null, if (wide) 150.dp else 128.dp, edge, focusOf(key)) {
+                                opened = key
+                                onOpen((if (item.key.startsWith("vod:")) "movieDetail/" else "seriesDetail/") + item.key.substringAfter(':'))
+                            }
                         }
                     }
                 }
             }
             if (!wide) BottomNav(MainTab.HOME, onOpen)
         }
-    }
-}
-
-@Composable
-private fun SurpriseTile(text: String, focusRequester: FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val focused = source.isRemoteFocused()
-    val ink = if (focused) FocusInk else MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier
-            .scrollMargin(0.dp, 24.dp)
-            .fillMaxHeight()
-            .heightIn(min = 72.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (focused) FocusFill else PillFill)
-            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Default.Casino, null, tint = if (focused) FocusInk else MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-        Text(text, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -190,7 +149,7 @@ private fun PhoneHeader(onOpen: (String) -> Unit) {
 
 @Composable
 private fun RowTitle(text: String, modifier: Modifier) =
-    Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
+    Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 
 @Composable
 private fun HomeLogo(channel: LiveStream, size: Dp) = Artwork(
@@ -215,10 +174,10 @@ private fun WatchingPoster(
     )
 }
 
-/** A poster with a short [caption]; the [title] only shows when there is no poster to recognize it by. */
+/** A poster, optionally with a short [caption]; the [title] only shows when there is no poster to recognize it by. */
 @Composable
 private fun PosterTile(
-    title: String, image: String?, caption: String, width: Dp, edge: Dp, focusRequester: FocusRequester?,
+    title: String, image: String?, caption: String?, width: Dp, edge: Dp, focusRequester: FocusRequester?,
     progress: Float? = null, busy: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit
 ) {
     Column(Modifier.width(width)) {
@@ -241,7 +200,7 @@ private fun PosterTile(
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
             }
         }
-        Text(
+        if (caption != null) Text(
             caption, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), modifier = Modifier.padding(top = 9.dp)
         )

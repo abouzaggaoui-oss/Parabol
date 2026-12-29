@@ -1,5 +1,10 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Omdat je dit keek**: onder Verder kijken staan titels uit dezelfde groep als wat je het laatst keek; bij series gaan dezelfde genres voor. Dit komt in plaats van Nieuw toegevoegd en Verras me, die van Home verdwenen zijn.
+- **Zwarte balken**: de balken rond een film die niet het hele scherm vult, waren donkergrijs en zijn nu echt zwart.
+
 ## Nieuw in v2.12.0
 
 - **Geluid bij films hersteld**: weigerde een tv het geluid, dan speelde de film in v2.11.0 verder zonder geluid in plaats van in stereo.

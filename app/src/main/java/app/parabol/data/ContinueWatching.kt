@@ -49,6 +49,9 @@ object ContinueWatching {
     fun movedTo(list: List<Watching>, item: Watching): List<Watching> =
         onTop(list, item.copy(positionMs = 0, durationMs = 0))
 
+    /** [item] was played: remembered as the last one watched, also after it is finished. */
+    fun watched(list: List<Watching>, item: Watching): List<Watching> = onTop(list, Watching(item.key, item.title))
+
     fun remove(list: List<Watching>, key: String): List<Watching> = list.filter { it.key != key }
 
     private fun onTop(list: List<Watching>, item: Watching) = (listOf(item) + remove(list, item.key)).take(MAX)
