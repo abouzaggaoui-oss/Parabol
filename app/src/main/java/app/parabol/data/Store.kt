@@ -146,6 +146,11 @@ class Store(context: Context) {
         get() = prefs.getString("tvUiSize", "normal") ?: "normal"
         set(v) = prefs.edit().putString("tvUiSize", v).apply()
 
+    // ---- How movies are fitted on the screen, see PictureSize (device preference) ----
+    var pictureSize: String?
+        get() = prefs.getString("pictureSize", null)
+        set(v) = prefs.edit().putString("pictureSize", v).apply()
+
     // ---- Stream format for live TV (shared across profiles; a device/app preference) ----
     var useHls: Boolean
         get() = prefs.getBoolean("useHls", true)

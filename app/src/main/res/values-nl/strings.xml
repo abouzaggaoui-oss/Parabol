@@ -164,4 +164,11 @@
     <string name="title_quality_reading">Beeld en geluid ophalen…</string>
     <string name="watching_empty">Films en series die je start, komen hier te staan. Zo ga je verder waar je was.</string>
     <string name="because_title">Omdat je %1$s keek</string>
+    <string name="picture_title">Beeldformaat</string>
+    <string name="picture_original">Origineel</string>
+    <string name="picture_fill">Schermvullend (randen vallen weg)</string>
+    <string name="picture_zoom">Extra inzoomen (bij balken in de film zelf)</string>
+    <string name="picture_stretch">Uitrekken (beeld vervormt)</string>
+    <string name="picture_16_9">16:9</string>
+    <string name="picture_4_3">4:3</string>
 </resources>
