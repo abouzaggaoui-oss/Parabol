@@ -390,7 +390,7 @@ private object Demo {
     /** Three fictional accounts for the account screen. */
     fun applyAccounts(vm: MainViewModel) {
         apply(vm, profiles = listOf(
-            Profile("demo", "Thuis", "https://tv.voorbeeld.invalid", "anouar", "x"),
+            Profile("demo", "Thuis", "https://tv.voorbeeld.invalid", "familie", "x"),
             Profile("demo2", "Vakantiehuis", "https://media.voorbeeld.invalid", "zomer", "x"),
             Profile("demo3", "Sport", "https://sport.voorbeeld.invalid", "sportfan", "x")
         ))
