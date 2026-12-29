@@ -162,12 +162,13 @@
     <string name="duration_hours">%1$d h %2$d min</string>
     <string name="search_hint_remote">Press the microphone button on your remote and say what you are looking for, or type it.</string>
     <string name="title_quality_reading">Reading picture and sound…</string>
-    <string name="surprise_title">Can\'t choose?</string>
-    <string name="surprise_movie">Surprise me with a movie</string>
-    <string name="surprise_series">Surprise me with a series</string>
-    <string name="surprise_another">Something else</string>
     <string name="watching_empty">Movies and series you start will appear here, so you can go on where you stopped.</string>
-    <string name="new_titles">Recently added</string>
-    <string name="new_movie">Movie</string>
-    <string name="new_series">Series</string>
+    <string name="because_title">Because you watched %1$s</string>
+    <string name="picture_title">Picture size</string>
+    <string name="picture_original">Original</string>
+    <string name="picture_fill">Fill the screen (crops the edges)</string>
+    <string name="picture_zoom">Zoom in more (for bars in the movie itself)</string>
+    <string name="picture_stretch">Stretch (distorts the picture)</string>
+    <string name="picture_16_9">16:9</string>
+    <string name="picture_4_3">4:3</string>
 </resources>

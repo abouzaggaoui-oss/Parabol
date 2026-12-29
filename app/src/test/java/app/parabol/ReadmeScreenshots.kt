@@ -181,44 +181,28 @@ class ReadmeScreenshots {
         assertEquals(true, cancelled)
     }
 
-    /** Without anything to go on with, the remote starts on the new titles, with the surprise buttons below. */
+    /** Without anything watched yet there is only the menu. */
     @Test
     @Config(qualifiers = TV)
     fun remoteHome() {
         val opened = mutableListOf<String>()
-        val press = withRemote("remote-home") { HomeScreen(demoViewModel(), { opened += "random $it" }) { opened += it } }
+        val press = withRemote("remote-home") { HomeScreen(demoViewModel()) { opened += it } }
+        press(Key.DirectionUp)
         press(Key.DirectionCenter)
-        press(Key.DirectionRight)
-        press(Key.DirectionCenter)
-        press(Key.DirectionDown)
-        press(Key.DirectionCenter)
-        press(Key.DirectionRight)
-        press(Key.DirectionCenter)
-        assertEquals(listOf("movieDetail/2000", "seriesDetail/3000", "random true", "random false"), opened)
-        repeat(2) { press(Key.DirectionUp) }
-        press(Key.DirectionCenter)
-        assertEquals(5, opened.size) // the menu at the top
+        assertEquals(1, opened.size)
     }
 
     @Test
-    fun surpriseSkipsHiddenAndAdultGroups() {
+    fun suggestionsSkipHiddenGroups() {
         val vm = demoViewModel()
-        repeat(40) { assertEquals(true, vm.surprise(true) in 2000..2017); assertEquals(true, vm.surprise(false) in 3000..3015) }
-        Demo.apply(vm, hidden = setOf("vod:m1"))
-        assertEquals(null, vm.surprise(true))
-    }
-
-    /** A random title can be swapped for another one from its own page. */
-    @Test
-    @Config(qualifiers = TV)
-    fun remoteSurpriseAgain() {
-        val vm = demoViewModel()
-        Demo.apply(vm, movie = 2005 to movieDetails)
-        var again = 0
-        val press = withRemote("movie-random") { MovieDetailScreen(vm, 2005, onAnother = { again++ }) {} }
-        press(Key.DirectionRight)
-        press(Key.DirectionCenter)
-        assertEquals(1, again)
+        Demo.apply(vm, watching = Demo.watching)
+        assertEquals("Stad van Glas", vm.because!!.title)
+        assertEquals(15, vm.because!!.titles.size)
+        Demo.apply(vm, watching = Demo.watching, hidden = setOf("vod:m1"))
+        assertEquals("Dossier Delta", vm.because!!.title)
+        assertEquals(true, vm.because!!.titles.none { it.key in setOf("series:3002", "series:3009") })
+        Demo.apply(vm, watching = Demo.watching, hidden = setOf("vod:m1", "series:s1"))
+        assertEquals(null, vm.because)
     }
 
     @Test
@@ -286,9 +270,8 @@ class ReadmeScreenshots {
         press(Key.DirectionDown)
         settle()
         compose.onRoot().captureRoboImage("build/tvscale/watching-tv-below.png")
-        press(Key.DirectionDown)
-        settle()
-        compose.onRoot().captureRoboImage("build/tvscale/watching-tv-bottom.png")
+        press(Key.DirectionCenter)
+        assertEquals("movieDetail/" + vm.because!!.titles.first().key.removePrefix("vod:"), opened.last())
     }
 
     @Test
@@ -298,11 +281,11 @@ class ReadmeScreenshots {
         vm.store.activeProfileId = "demo"
         Demo.apply(vm, watching = Demo.watching)
         shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
-        compose.onAllNodesWithContentDescription("Stad van Glas")[0].performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Stad van Glas").performTouchInput { longClick() }
         settle()
         compose.onNodeWithText("Verwijderen").performClick()
         settle()
-        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(1) // still among the new titles
+        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(0)
         assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
     }
 
@@ -732,11 +715,11 @@ private object Demo {
     )
 
     val movies: List<VodStream> = movieTitles.mapIndexed { i, t ->
-        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}", added = 1_790_000_000L - i * 90_000L)
+        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}")
     }
 
     val series: List<SeriesStream> = seriesTitles.mapIndexed { i, t ->
-        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1", added = 1_789_950_000L - i * 90_000L)
+        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
     }
 
     val watching: List<Watching> = listOf(

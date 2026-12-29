@@ -28,6 +28,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.parabol.data.ContinueWatching
 import app.parabol.data.Store
+import app.parabol.player.MoviePlayerView
+import app.parabol.player.PictureSize
 import app.parabol.player.PlaybackRetry
 import app.parabol.player.PlayerFactory
 import app.parabol.player.streamQuality
@@ -115,8 +117,11 @@ class PlayerActivity : ComponentActivity() {
             }
         })
 
-        val root = FrameLayout(this)
-        val view = PlayerView(this)
+        // Bars around a wide movie are real black, not the dark blue of the menus.
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val view = MoviePlayerView(this)
+        view.pictureSize = PictureSize.of(store.pictureSize)
+        view.addPictureButton { store.pictureSize = it.name }
         view.player = exo
         view.setShowSubtitleButton(true) // built-in subtitle/audio track selection
         val hasQueue = queue.size > 1
@@ -223,6 +228,7 @@ class PlayerActivity : ComponentActivity() {
         val next = PlayerQueue.items.getOrNull(index + 1)?.watching
         val stopped = item.copy(positionMs = exo.currentPosition, durationMs = duration)
         store.setWatching(ContinueWatching.stopped(store.getWatching(), stopped, next))
+        if (ContinueWatching.started(stopped.positionMs)) store.setWatched(ContinueWatching.watched(store.getWatched(), item))
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

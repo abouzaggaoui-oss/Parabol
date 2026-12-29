@@ -41,6 +41,7 @@
 
         <activity
             android:name=".PlayerActivity"
+            android:theme="@style/Theme.Parabol.Player"
             android:exported="false"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|smallestScreenSize|screenLayout" />

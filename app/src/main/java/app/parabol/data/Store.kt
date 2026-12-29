@@ -93,6 +93,7 @@ class Store(context: Context) {
             .remove("hiddenGroups_$id")
             .remove("epgOffset_$id")
             .remove(watchingKey(id))
+            .remove(watchedKey(id))
             .remove("titlesFetchedAt_$id")
             .apply()
         if (activeProfileId == id) {
@@ -144,6 +145,11 @@ class Store(context: Context) {
     var tvUiSize: String
         get() = prefs.getString("tvUiSize", "normal") ?: "normal"
         set(v) = prefs.edit().putString("tvUiSize", v).apply()
+
+    // ---- How movies are fitted on the screen, see PictureSize (device preference) ----
+    var pictureSize: String?
+        get() = prefs.getString("pictureSize", null)
+        set(v) = prefs.edit().putString("pictureSize", v).apply()
 
     // ---- Stream format for live TV (shared across profiles; a device/app preference) ----
     var useHls: Boolean
@@ -197,14 +203,25 @@ class Store(context: Context) {
     // ---- Continue watching (scoped to the active profile), last watched first ----
     fun watchingKey(profileId: String = activeProfileId) = "watching_$profileId"
 
-    fun getWatching(): List<Watching> {
-        val json = prefs.getString(watchingKey(), null) ?: return emptyList()
+    fun getWatching(): List<Watching> = watchingList(watchingKey())
+
+    fun setWatching(value: List<Watching>) = setWatchingList(watchingKey(), value)
+
+    // ---- What was watched, also when finished (scoped to the active profile), last watched first ----
+    fun watchedKey(profileId: String = activeProfileId) = "watched_$profileId"
+
+    fun getWatched(): List<Watching> = watchingList(watchedKey())
+
+    fun setWatched(value: List<Watching>) = setWatchingList(watchedKey(), value)
+
+    private fun watchingList(key: String): List<Watching> {
+        val json = prefs.getString(key, null) ?: return emptyList()
         return runCatching { gson.fromJson(json, Array<Watching>::class.java).toList() }.getOrDefault(emptyList())
     }
 
-    fun setWatching(value: List<Watching>) {
+    private fun setWatchingList(key: String, value: List<Watching>) {
         if (activeProfileId.isBlank()) return
-        prefs.edit().putString(watchingKey(), gson.toJson(value)).apply()
+        prefs.edit().putString(key, gson.toJson(value)).apply()
     }
 
     // ---- When movies and series were last fetched completely, per profile ----

@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
@@ -88,9 +87,9 @@ private fun rememberFileQuality(vm: MainViewModel, url: String?, listed: MediaQu
     return FileQuality(read ?: listed, reading, probe::stop)
 }
 
-/** What a movie is about, before it starts playing. [onAnother] is there for a movie picked at random. */
+/** What a movie is about, before it starts playing. */
 @Composable
-fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onAnother: (() -> Unit)? = null, onBack: () -> Unit) {
+fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val movie = remember(vm.vodStreams, streamId) { vm.vodStreams.firstOrNull { it.streamId == streamId } }
     LaunchedEffect(streamId, movie != null) { if (movie != null) vm.loadMovieInfo(streamId) }
@@ -122,13 +121,12 @@ fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onAnother: (() -> Unit)?
         onFromStart = if (started != null) ({ play(true) }) else null,
         favorite = vm.isFavorite("vod:$streamId"),
         onToggleFavorite = { vm.toggleFavorite("vod:$streamId") },
-        onAnother = onAnother,
         onBack = onBack
     )
 }
 
 @Composable
-fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onAnother: (() -> Unit)? = null, onBack: () -> Unit) {
+fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(seriesId) { vm.loadSeriesInfo(seriesId) }
 
@@ -175,7 +173,6 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onAnother: (() -> Unit)
         onFromStart = null,
         favorite = vm.isFavorite("series:$seriesId"),
         onToggleFavorite = { vm.toggleFavorite("series:$seriesId") },
-        onAnother = onAnother,
         onBack = onBack,
         compact = true
     ) { edge ->
@@ -308,7 +305,6 @@ private fun TitlePage(
     onFromStart: (() -> Unit)?,
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
-    onAnother: (() -> Unit)?,
     onBack: () -> Unit,
     /** Smaller at the top, so there is room for [more]. */
     compact: Boolean = false,
@@ -369,10 +365,6 @@ private fun TitlePage(
                 if (onPlay != null) Pill(onClick = onPlay, text = playText, icon = Icons.Default.PlayArrow, primary = true, focusRequester = playFocus)
                 if (onFromStart != null) Pill(
                     onClick = onFromStart, text = stringResource(R.string.home_from_start), icon = Icons.Default.Replay,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-                if (onAnother != null) Pill(
-                    onClick = onAnother, text = stringResource(R.string.surprise_another), icon = Icons.Default.Casino,
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
                 Pill(

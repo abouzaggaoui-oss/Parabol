@@ -62,9 +62,7 @@ data class VodStream(
     @SerializedName("container_extension") val containerExtension: String? = null,
     @SerializedName("rating") val rating: String? = null,
     /** Full stream link (M3U accounts). */
-    @SerializedName("direct_source") val directSource: String? = null,
-    /** When the provider added it; 0 when unknown. */
-    @SerializedName("added") @JsonAdapter(EpochAdapter::class) val added: Long = 0
+    @SerializedName("direct_source") val directSource: String? = null
 )
 
 // ---------- Series ----------
@@ -76,8 +74,8 @@ data class SeriesStream(
     @SerializedName("category_id") val categoryId: String? = null,
     @SerializedName("plot") val plot: String? = null,
     @SerializedName("rating") val rating: String? = null,
-    /** When it was added or got a new episode; 0 when unknown. */
-    @SerializedName(value = "last_modified", alternate = ["added"]) @JsonAdapter(EpochAdapter::class) val added: Long = 0
+    /** "Crime, Drama"; often missing. */
+    @SerializedName("genre") @JsonAdapter(TextOrListAdapter::class) val genre: String? = null
 )
 
 data class SeriesInfoResponse(

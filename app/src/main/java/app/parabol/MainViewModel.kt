@@ -60,9 +60,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var favorites by mutableStateOf<Set<String>>(emptySet()); private set
     /** Movies and series the user is in the middle of, last watched first. */
     var watching by mutableStateOf<List<Watching>>(emptyList()); private set
+    /** The last movies and series that were played, also finished ones. */
+    var watched by mutableStateOf<List<Watching>>(emptyList()); private set
     // The player saves while Home is already coming back, so listen instead of reading once.
     private val watchingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == store.watchingKey()) watching = store.getWatching()
+        if (key == store.watchedKey()) watched = store.getWatched()
     }
     /** Guide time correction in hours for the active account (see Settings). */
     var epgOffsetHours by mutableStateOf(0); private set
@@ -138,6 +141,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     userInfo = response.userInfo
                     favorites = store.getFavorites()
                     watching = store.getWatching()
+                    watched = store.getWatched()
                     hiddenGroups = store.getHiddenGroups()
                     epgOffsetHours = 0 // the guide time correction setting was removed
                     contentError = false
@@ -173,6 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     userInfo = response.userInfo
                     favorites = store.getFavorites()
                     watching = store.getWatching()
+                    watched = store.getWatched()
                     hiddenGroups = store.getHiddenGroups()
                     epgOffsetHours = 0
                     contentError = false
@@ -203,6 +208,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Favorites and groups are local, so show them even if the server is unreachable.
         favorites = store.getFavorites()
         watching = store.getWatching()
+        watched = store.getWatched()
         hiddenGroups = store.getHiddenGroups()
         epgOffsetHours = 0 // the guide time correction setting was removed
         refreshProfiles()
@@ -255,7 +261,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fullEpg = null
         seriesInfo = null
         watching = emptyList()
-        newTitles = emptyList()
+        watched = emptyList()
+        because = null
     }
 
     override fun onCleared() = store.unregisterListener(watchingListener)
@@ -290,7 +297,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Shows the content kept on the device right away, then fetches only what is missing:
      * visible groups that were never loaded (new groups, or a group switched on in
      * "Manage groups"). [force] ("Refresh content") fetches all visible groups again.
-     * Movies and series are also fetched again once a day, to know what is new.
+     * Movies and series are also fetched again once a day, so new ones turn up by themselves.
      */
     fun loadAll(force: Boolean = false) {
         val profile0 = store.activeProfile() ?: return
@@ -459,29 +466,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Reading a file for its quality takes a connection, which someone else in the house may need. */
     fun connectionFree(): Boolean = userInfo?.let { HomeStart.connectionFree(it) } ?: true
 
-    // ---- New titles ----
+    // ---- Because you watched ----
 
-    /** Newest movies and series from the groups that are shown; empty when the provider gives no dates. */
-    var newTitles by mutableStateOf<List<NewTitle>>(emptyList()); private set
+    /** Titles like the one watched last; null when there is nothing to go by. */
+    var because by mutableStateOf<Because?>(null); private set
 
-    suspend fun updateNewTitles() {
-        newTitles = withContext(Dispatchers.Default) { findNewTitles() }
+    suspend fun updateBecause() {
+        because = withContext(Dispatchers.Default) { findBecause() }
     }
 
-    private fun findNewTitles(): List<NewTitle> {
+    private fun findBecause(): Because? {
+        // Before this was remembered, only the unfinished ones are known.
+        val seen = (watched + watching).distinctBy { it.key }
+        if (seen.isEmpty()) return null
         val vod = suitableGroups("vod", vodCategories)
         val series = suitableGroups("series", seriesCategories)
-        return NewTitles.newest(
-            vodStreams.filter { it.categoryId in vod }, seriesList.filter { it.categoryId in series },
-            System.currentTimeMillis() / 1000
-        )
+        val titles = vodStreams.filter { it.categoryId in vod }
+            .map { Title("vod:${it.streamId}", it.name, it.streamIcon, it.categoryId, it.rating?.toDoubleOrNull()) } +
+            seriesList.filter { it.categoryId in series }
+                .map { Title("series:${it.seriesId}", it.name, it.cover, it.categoryId, it.rating?.toDoubleOrNull(), it.genre) }
+        return Suggestions.because(seen, titles, seed = System.currentTimeMillis() / 86_400_000L) // other titles every day
     }
 
     /** Groups to suggest titles from: not hidden and not for adults. */
     private fun suitableGroups(type: String, all: List<Category>): Set<String> =
-        visibleCategories(type, all).filterNot { Surprise.isAdult(it.categoryName) }.mapTo(HashSet()) { it.categoryId }
+        visibleCategories(type, all).filterNot { Suggestions.isAdult(it.categoryName) }.mapTo(HashSet()) { it.categoryId }
 
-    /** A playlist has no dates, and is read again with "Refresh content". */
+    /** A playlist is only read again with "Refresh content". */
     private fun titlesAreOld(profile: Profile) =
         !profile.isM3u && System.currentTimeMillis() - store.getTitlesFetchedAt(profile.id) > 24 * 3_600_000L
 
@@ -489,23 +500,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshOldTitles() {
         val profile = store.activeProfile() ?: return
         if (api != null && loadAllJob?.isActive != true && titlesAreOld(profile)) loadAll()
-    }
-
-    // ---- Surprise me ----
-
-    private val surprised = ArrayDeque<Int>()
-
-    /** A random movie (or series) from the groups that are shown, or null when there are none. */
-    fun surprise(movies: Boolean): Int? {
-        val id = if (movies) {
-            val shown = suitableGroups("vod", vodCategories)
-            Surprise.pick(vodStreams.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.streamId }, { it.rating?.toDoubleOrNull() }, surprised)?.streamId
-        } else {
-            val shown = suitableGroups("series", seriesCategories)
-            Surprise.pick(seriesList.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.seriesId }, { it.rating?.toDoubleOrNull() }, surprised)?.seriesId
-        }
-        if (id != null) { surprised.addLast(id); if (surprised.size > 30) surprised.removeFirst() }
-        return id
     }
 
     /**
@@ -619,7 +613,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         movieInfoId = movie?.first
         seriesInfo = openSeries
         hiddenGroups = hiddenKeys
-        newTitles = findNewTitles()
+        watched = emptyList()
+        because = findBecause()
         epgOffsetHours = 0
         epgCache.clear()
         val now = System.currentTimeMillis()
@@ -655,6 +650,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeWatching(key: String) {
         watching = ContinueWatching.remove(watching, key)
         store.setWatching(watching)
+        watched = ContinueWatching.remove(watched, key) // no suggestions because of it either
+        store.setWatched(watched)
     }
 
     fun movieItem(id: Int, title: String, image: String?, extension: String?) = PlayerQueue.Item(
