@@ -65,67 +65,133 @@ SCREENS.login = (params) => {
   return { el, afterMount: () => name.focus(), onBack: () => !adding };
 };
 
+/**
+ * Start screen: the TV is already on. The channel watched last plays (muted) behind the menu,
+ * with what is on now on the favorite channels underneath.
+ */
 SCREENS.home = () => {
-  const el = h('div.home');
+  const el = h('div.home.over-video');
+  const MAX_ROW = 20;
+  let session = null;
+  let shown = new Set(); // channels on screen, to know which guide updates matter
 
-  function tile(route, title, sub, iconName, accent) {
-    const t = h('button.tile', {
-      onclick: () => Router.go(route),
-      style: { '--accent': accent, '--accent-30': accent + '4D', '--accent-18': accent + '2E' },
-    },
-      h('div.tile-icon', null, icon(iconName)),
-      h('div', null, h('div.title', { text: title }), h('div.sub', { text: sub }))
-    );
-    return t;
+  function openChannel(groupId, channels, index) {
+    LiveState.session = { groupId, channels, index };
+    LiveState.groupId = groupId;
+    LiveState.openFullscreen = true;
+    Router.tab('live');
   }
 
-  function count(n, word) {
-    if (n === 0 && M.loading) return 'Laden…';
-    return `${n.toLocaleString('nl-NL')} ${word}`;
+  function preview() {
+    if (session && previewAllowed()) {
+      const ch = session.channels[session.index];
+      if (!LivePlayer.channel || LivePlayer.channel.stream_id !== ch.stream_id || !LivePlayer.silent) LivePlayer.play(ch, true);
+      LivePlayer.setMode('behind');
+    } else LivePlayer.stop();
+  }
+
+  function hero(ch, now) {
+    const epg = nowAndNext(ch.stream_id, now);
+    const c = epg.current;
+    const nx = epg.next[0];
+    const title = c ? decodeB64(c.title) : ch.name;
+    const hasCatchup = (ch.tv_archive === 1 || ch.tv_archive === '1') && !Xtream.isM3u && !Xtream.isDemo;
+    const size = title.length <= 18 ? '' : title.length <= 32 ? '.medium' : '.small';
+    return h('div.hero', null,
+      h('div.row.gap-12', null, channelLogo(ch, 40), c ? h('span.hero-channel', { text: ch.name }) : null),
+      h('h1.hero-title' + size, { text: title }),
+      c ? h('div.hero-time', null,
+        h('span', { text: formatTime(startSec(c)) }), progressBar(startSec(c), stopSec(c), now), h('span', { text: formatTime(stopSec(c)) }),
+        nx ? h('span.hero-next.ellipsis', { text: 'Straks: ' + decodeB64(nx.title) }) : null) : null,
+      h('div.row.gap-12.hero-actions', null,
+        h('button.pill.primary', { 'data-key': 'watch', onclick: () => openChannel(session.groupId, session.channels, session.index) },
+          icon('play'), Store.getLastChannel() ? 'Verder kijken' : 'Kijken'),
+        c && hasCatchup ? h('button.pill.big', {
+          'data-key': 'start',
+          onclick: () => {
+            LivePlayer.stop(); // many subscriptions allow one stream at a time
+            const minutes = Math.max(1, Math.round((stopSec(c) - startSec(c)) / 60));
+            VodPlayer.play([{ url: Xtream.catchupUrl(ch.stream_id, c.start, startSec(c), minutes, M.epgOffset), title: `${ch.name} — ${title}` }], 0);
+          },
+        }, icon('history'), 'Vanaf het begin') : null));
+  }
+
+  function status() {
+    if (M.loadError && !M.loading) {
+      return h('div.home-status', null, h('div.banner-error', null,
+        h('span.grow', { text: 'Laden van zenders, films en series is mislukt.' }),
+        h('button.btn.btn-text', { onclick: () => loadAll() }, 'Opnieuw proberen')));
+    }
+    if (M.loading) return h('div.home-status', null, h('div.row.gap-12', null, h('div.spinner'), h('span', { text: 'Zenders, films en series laden…' })));
+    if (Xtream.isDemo) {
+      return h('div.home-status', { text: "Demo-account: verzonnen zenders en tv-gids. Video's: open films van de Blender Foundation (CC BY 3.0), www.blender.org." });
+    }
+    // Only worth a line on Home when it is about to end; Settings always shows it.
+    const exp = M.userInfo && parseInt(M.userInfo.exp_date, 10);
+    return exp > 0 && exp - nowSeconds() < 14 * 86400 ? h('div.home-status', { text: 'Abonnement geldig tot ' + formatDate(exp) }) : null;
   }
 
   function render() {
-    el.innerHTML = '';
-    const profile = Store.activeProfile();
-    el.appendChild(h('div.home-header', null,
-      h('img', { src: 'img/logo.svg', alt: '' }),
-      h('div.name', { text: 'Parabol' }),
-      h('div.grow'),
-      clockEl(),
-      profile ? h('button.chip-account', {
-        onclick: () => Router.root('accounts'),
-        title: 'Account wisselen of toevoegen',
-      },
-        icon('person'), h('span.ellipsis', { text: profile.name })) : null,
-      iconButton('settings', 'Instellingen', () => Router.go('settings'))
-    ));
-    el.appendChild(h('div.tiles', null,
-      tile('live', 'Live tv', count(M.liveStreams.length, 'zenders'), 'liveTv', '#F5B841'),
-      tile('movies', 'Films', count(M.vodStreams.length, 'films'), 'movie', '#9C8CFF'),
-      tile('series', 'Series', count(M.seriesList.length, 'series'), 'library', '#4FD1C5')
-    ));
+    const now = nowSeconds();
+    const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    const oldRow = el.querySelector('.now-row');
+    const scroll = oldRow ? oldRow.scrollLeft : 0;
+    session = startSession();
+    const ch = session && session.channels[session.index];
+    const favorites = M.liveStreams.filter((s) => isFavorite('live:' + s.stream_id));
+    // The row underneath: favorites, or (without favorites) the group of the channel above.
+    const list = favorites.length ? favorites : session ? session.channels : [];
+    const groupId = favorites.length ? FAVORITES_GROUP : session && session.groupId;
+    const row = list.slice(0, MAX_ROW);
+    shown = new Set(row.map((c) => c.stream_id));
+    if (ch) shown.add(ch.stream_id);
+    shown.forEach((id) => loadShortEpg(id));
 
-    const status = h('div.home-status');
-    if (M.loadError && !M.loading) {
-      status.appendChild(h('div.banner-error', null,
-        h('span.grow', { text: 'Laden van zenders, films en series is mislukt.' }),
-        h('button.btn.btn-text', { onclick: () => loadAll() }, 'Opnieuw proberen')));
-    } else if (M.loading) {
-      status.appendChild(h('div.row.gap-12', null, h('div.spinner'), h('span', { text: 'Zenders, films en series laden…' })));
-    } else if (Xtream.isDemo) {
-      status.textContent = "Demo-account: verzonnen zenders en tv-gids. Video's: open films van de Blender Foundation (CC BY 3.0), www.blender.org.";
-    } else if (M.userInfo && parseInt(M.userInfo.exp_date, 10) > 0) {
-      status.textContent = 'Abonnement geldig tot ' + formatDate(parseInt(M.userInfo.exp_date, 10));
+    el.innerHTML = '';
+    el.appendChild(topNav('home'));
+    const bottom = h('div.home-bottom');
+    if (ch) bottom.appendChild(hero(ch, now));
+    const st = status();
+    if (st) bottom.appendChild(st);
+    if (row.length) {
+      const group = M.liveCategories.find((g) => String(g.category_id) === String(groupId));
+      bottom.appendChild(h('h2', { text: favorites.length ? 'Nu op je favorieten' : 'Nu in ' + (group ? group.category_name : '') }));
+      bottom.appendChild(h('div.now-row', null, row.map((c, i) => {
+        const cur = nowAndNext(c.stream_id, now).current;
+        return h('button.now-card', { 'data-key': 'ch' + c.stream_id, title: c.name, onclick: () => openChannel(groupId, list, i) },
+          h('div.row.gap-12', null, channelLogo(c, 36), h('span.ellipsis', { text: c.name })),
+          h('div.grow'),
+          h('div.ttl.ellipsis', { text: cur ? decodeB64(cur.title) : 'Geen programma-informatie' }),
+          cur ? progressBar(startSec(cur), stopSec(cur), now) : null);
+      })));
     }
-    el.appendChild(status);
+    el.appendChild(bottom);
+    const newRow = el.querySelector('.now-row');
+    if (newRow) newRow.scrollLeft = scroll;
+    const target = focusKey && el.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
+    if (target) target.focus({ preventScroll: true });
+    // The lists arrived after the screen opened: start on the main button.
+    else if (document.activeElement === document.body) focusFirst();
+  }
+
+  function focusFirst() {
+    const first = el.querySelector('.pill.primary') || el.querySelector('.nav-tab');
+    if (first) first.focus({ preventScroll: true });
   }
 
   render();
-  const off = onModelChange((what) => { if (what === 'data' || what === 'loading') render(); });
+  preview();
+  const off = onModelChange((what) => {
+    if (what && what.epg !== undefined) { if (shown.has(what.epg)) render(); return; }
+    render();
+    if (what === 'data' || what === 'positions') preview(); // "positions": the video player was closed
+  });
+  const tick = setInterval(render, 60000);
   return {
     el,
-    destroy: off,
-    afterMount: () => { const first = el.querySelector('.tile'); if (first) first.focus(); },
+    destroy: () => { off(); clearInterval(tick); },
+    afterMount: focusFirst,
+    onKey: (e) => zoneNavigate(e, ['.topnav button', '.hero button', '.now-card']),
   };
 };
 

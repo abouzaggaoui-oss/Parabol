@@ -87,9 +87,6 @@
     <string name="account_remove_title">%1$s verwijderen?</string>
     <string name="account_remove_message">Hiermee verwijder je ook de favorieten, verborgen groepen en geplande opnames van dit account. Voltooide opnames blijven op je toestel staan.</string>
     <!-- Redesign v2 -->
-    <string name="home_live_subtitle">%1$d zenders</string>
-    <string name="home_movies_subtitle">%1$d films</string>
-    <string name="home_series_subtitle">%1$d series</string>
     <string name="home_loading">Content laden…</string>
     <string name="home_subscription_until">Abonnement geldig tot %1$s</string>
     <string name="groups_title">Groepen</string>
@@ -99,7 +96,6 @@
     <string name="count_titles">%1$d titels</string>
     <string name="up_next">Hierna</string>
     <string name="no_epg">Geen programma-informatie</string>
-    <string name="choose_group">Kies een groep</string>
     <string name="favorites_empty">Nog geen favorieten. Houd een zender of titel ingedrukt, of gebruik de knop Favoriet tijdens het kijken.</string>
     <string name="action_fullscreen">Volledig scherm</string>
     <string name="manage_groups">Groepen beheren</string>
@@ -140,4 +136,16 @@
     <string name="m3u_playlist_url">Afspeellijst-link (M3U)</string>
     <string name="m3u_guide_url">Tv-gids-link (XMLTV, optioneel)</string>
     <string name="m3u_guide_hint">Leeg laten om de gids uit de afspeellijst te gebruiken.</string>
+    <!-- Redesign "Beeld" -->
+    <string name="tab_home">Home</string>
+    <string name="home_continue">Verder kijken</string>
+    <string name="home_watch">Kijken</string>
+    <string name="home_from_start">Vanaf het begin</string>
+    <string name="home_now_favorites">Nu op je favorieten</string>
+    <string name="home_now_in_group">Nu in %1$s</string>
+    <string name="home_next">Straks: %1$s</string>
+    <string name="until_time">tot %1$s</string>
+    <string name="settings_home_video">Beeld op de achtergrond</string>
+    <string name="settings_home_video_hint">Speel je laatste zender zonder geluid af achter Home en Live tv. Niet via mobiel internet, en niet als alle verbindingen van je abonnement in gebruik zijn.</string>
+    <string name="epg_later">Daarna</string>
 </resources>

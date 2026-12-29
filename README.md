@@ -10,7 +10,7 @@
 
 | Tv | Telefoon |
 |:---:|:---:|
-| <img src="docs/screenshots/tv-live-guide.png" width="480" alt="Live tv met tv-gids op de tv"> | <img src="docs/screenshots/phone-home.png" width="200" alt="Home op de telefoon"> |
+| <img src="docs/screenshots/tv-home.png" width="480" alt="Home op de tv"><br><img src="docs/screenshots/tv-live-guide.png" width="480" alt="Live tv met tv-gids op de tv"> | <img src="docs/screenshots/phone-home.png" width="200" alt="Home op de telefoon"> |
 
 <sub>Alle zenders, titels en afbeeldingen in de schermafbeeldingen zijn verzonnen.</sub>
 
@@ -38,4 +38,4 @@ Log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo`. Je zie
 
 [Wijzigingen](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Desktopversie](desktop/README.md)
 
-Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop).
+Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop). Lettertype: [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License).

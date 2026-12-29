@@ -7,6 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -25,13 +28,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.parabol.ui.*
 
-// Parabol palette: deep night sky + signal amber
-val NightBg = Color(0xFF0E1116)
-val NightSurface = Color(0xFF171C24)
-val NightSurfaceHigh = Color(0xFF212936)
+// Parabol palette: dusk + signal amber
+val NightBg = Color(0xFF0B0C14)
+val NightSurface = Color(0xFF191827)
+val NightSurfaceHigh = Color(0xFF2C2A40)
 val SignalAmber = Color(0xFFF5B841)
-val TextPrimary = Color(0xFFE8EDF2)
-val TextSecondary = Color(0xFF93A0B0)
+val TextPrimary = Color(0xFFF4F2EE)
+val TextSecondary = Color(0xFFB9B5C4)
 
 internal val ParabolColors = darkColorScheme(
     primary = SignalAmber,
@@ -55,7 +58,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         coil.Coil.setImageLoader { ParabolImages.create(this) }
         setContent {
-            MaterialTheme(colorScheme = ParabolColors) {
+            MaterialTheme(colorScheme = ParabolColors, typography = ParabolTypography) {
                 Surface(modifier = Modifier.fillMaxSize(), color = NightBg) {
                     androidx.compose.foundation.layout.Box(
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
@@ -71,9 +74,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ParabolApp(vm: MainViewModel = viewModel()) {
     val nav: NavHostController = rememberNavController()
+    // The main screens sit next to each other, all on top of Home: back always leads to Home.
+    val open: (String) -> Unit = { route ->
+        when (route) {
+            "accounts" -> nav.navigate("accounts") { popUpTo(nav.graph.id) { inclusive = true } }
+            "home" -> nav.popBackStack("home", inclusive = false)
+            "settings" -> nav.navigate("settings") { launchSingleTop = true }
+            else -> nav.navigate(route) { popUpTo("home"); launchSingleTop = true }
+        }
+    }
 
     NavHost(
         navController = nav,
+        enterTransition = { fadeIn(tween(200)) },
+        exitTransition = { fadeOut(tween(200)) },
         startDestination = if (vm.store.hasCredentials) "accounts" else "login"
     ) {
         composable("login") {
@@ -105,29 +119,23 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
             )
         }
         composable("home") {
-            HomeScreen(vm = vm, onOpen = { route ->
-                if (route == "accounts") {
-                    nav.navigate("accounts") { popUpTo(nav.graph.id) { inclusive = true } }
-                } else {
-                    nav.navigate(route)
-                }
-            })
+            HomeScreen(vm = vm, onOpen = open)
         }
         composable("live") {
             LiveTvScreen(
                 vm = vm,
-                onBack = { nav.popBackStack() },
+                onOpen = open,
                 onOpenGuide = { streamId -> nav.navigate("epg/$streamId") }
             )
         }
         composable("movies") {
-            BrowseScreen(vm = vm, type = BrowseType.MOVIES, onBack = { nav.popBackStack() }, onOpenSeries = {})
+            BrowseScreen(vm = vm, type = BrowseType.MOVIES, onOpen = open, onOpenSeries = {})
         }
         composable("series") {
             BrowseScreen(
                 vm = vm,
                 type = BrowseType.SERIES,
-                onBack = { nav.popBackStack() },
+                onOpen = open,
                 onOpenSeries = { id -> nav.navigate("seriesDetail/$id") }
             )
         }

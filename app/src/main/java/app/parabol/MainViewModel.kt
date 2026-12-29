@@ -72,6 +72,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var lastLiveGroupId: String? = null
     /** Live session to resume in split view when coming back from the full TV guide. */
     var resumeLiveSession: LiveSession? = null
+    /** With [resumeLiveSession]: open that channel full screen (picked on Home) instead of behind the guide. */
+    var resumeFullscreen = false
     var fullEpg by mutableStateOf<List<EpgListing>?>(null); private set
     var epgLoading by mutableStateOf(false); private set
 
@@ -180,6 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.activeProfileId = id
         loading = true
         loginError = false
+        if (switchingAccount) userInfo = null
         if (switchingAccount) clearContent() // never show account A's lists under account B
         // Favorites and groups are local, so show them even if the server is unreachable.
         favorites = store.getFavorites()
@@ -231,6 +234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         epgInFlight.clear()
         lastLiveGroupId = null
         resumeLiveSession = null
+        resumeFullscreen = false
         fullEpg = null
         seriesInfo = null
     }
@@ -416,6 +420,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seriesInCategory(categoryId: String): List<SeriesStream> =
         seriesList.filter { it.categoryId == categoryId }
+
+    // ---- Start channel (Home, background of Live TV) ----
+
+    /** The channel Home opens with, see [HomeStart.session]. */
+    fun startSession(): LiveSession? {
+        val last = store.getLastChannel()
+        return HomeStart.session(
+            last?.first, last?.second, liveStreams, favorites,
+            visibleCategories("live", liveCategories).map { it.categoryId }, app.parabol.ui.FAVORITES_GROUP
+        )
+    }
+
+    val hasWatchedChannel: Boolean get() = store.getLastChannel() != null
+
+    /**
+     * Whether a channel may start playing by itself behind the menus: switched on in Settings,
+     * not over a metered (mobile) connection, and only when the provider has confirmed that
+     * the subscription has a connection left.
+     */
+    fun previewAllowed(): Boolean {
+        if (!store.homeVideo) return false
+        val user = userInfo ?: return false
+        val network = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)
+        if (runCatching { network.isActiveNetworkMetered }.getOrDefault(true)) return false
+        return HomeStart.connectionFree(user)
+    }
 
     // ---- Favorites ----
 

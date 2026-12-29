@@ -51,6 +51,19 @@ SCREENS.settings = () => {
         total ? h('div.amber', { style: { fontSize: '13px', marginTop: '2px' }, text: `${total - hidden} van ${total} groepen zichtbaar` }) : null),
       icon('chevron'))));
 
+    // ---- Last channel playing behind the menus ----
+    inner.appendChild(h('div.section-title', { text: 'Beeld op de achtergrond' }));
+    inner.appendChild(h('button.card.click', {
+      role: 'switch', 'aria-checked': String(Store.homeVideo),
+      onclick: (e) => {
+        Store.homeVideo = !Store.homeVideo;
+        e.currentTarget.setAttribute('aria-checked', String(Store.homeVideo));
+        e.currentTarget.querySelector('.switch').classList.toggle('on', Store.homeVideo);
+      },
+    }, h('div.card-row', null,
+      h('div.grow.hint', { text: 'Speel je laatste zender zonder geluid af achter Home en Live tv. Niet als alle verbindingen van je abonnement in gebruik zijn.' }),
+      h('div.switch' + (Store.homeVideo ? '.on' : '')))));
+
     // ---- Subtitles ----
     inner.appendChild(h('div.section-title', { text: 'Ondertiteling (OpenSubtitles)' }));
     const key = h('input.input', { value: Store.getOpenSubtitlesApiKey(), placeholder: 'OpenSubtitles API-key' });

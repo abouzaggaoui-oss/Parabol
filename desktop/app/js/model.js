@@ -191,6 +191,45 @@ function toggleFavorite(key) {
   emitChange('favorites');
 }
 
+// ---------- Start channel (Home, background of Live TV); same rules as Android's HomeStart ----------
+
+/**
+ * The channel watched last, else the first favorite, else the first channel of the first
+ * visible group: { groupId, channels, index }, or null when there are no channels yet.
+ */
+function startSession() {
+  const last = Store.getLastChannel();
+  const groupIds = visibleGroups('live', '').map((g) => String(g.category_id));
+  const visible = new Set(groupIds);
+  const favorites = M.liveStreams.filter((s) => isFavorite('live:' + s.stream_id));
+  const inGroup = (id) => M.liveStreams.filter((s) => String(s.category_id) === id);
+  if (last) {
+    const i = favorites.findIndex((s) => s.stream_id === last.streamId);
+    if (last.groupId === FAVORITES_GROUP && i >= 0) return { groupId: FAVORITES_GROUP, channels: favorites, index: i };
+    // A provider can move a channel to another group, so look it up by its id.
+    const ch = M.liveStreams.find((s) => s.stream_id === last.streamId && visible.has(String(s.category_id)));
+    if (ch) {
+      const channels = inGroup(String(ch.category_id));
+      return { groupId: String(ch.category_id), channels, index: channels.indexOf(ch) };
+    }
+  }
+  if (favorites.length) return { groupId: FAVORITES_GROUP, channels: favorites, index: 0 };
+  const filled = new Set(M.liveStreams.map((s) => String(s.category_id)));
+  const first = groupIds.find((id) => filled.has(id));
+  return first === undefined ? null : { groupId: first, channels: inGroup(first), index: 0 };
+}
+
+/**
+ * Whether a channel may start playing by itself behind the menus: switched on in Settings, and
+ * only when the provider has confirmed that the subscription has a connection left.
+ */
+function previewAllowed() {
+  if (!Store.homeVideo || !M.userInfo) return false;
+  const max = parseInt(M.userInfo.max_connections, 10);
+  const active = parseInt(M.userInfo.active_cons, 10);
+  return !(max > 0) || Number.isNaN(active) || active < max;
+}
+
 // ---------- Groups: visibility and countries ----------
 
 const CODE_REGEX = /^[^A-Za-z0-9]*([A-Za-z]{2,3})\s*[|:\-–—•]/;

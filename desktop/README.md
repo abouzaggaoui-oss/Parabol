@@ -68,15 +68,15 @@ Kant-en-klare bestanden staan bij de release **Parabol Desktop** op de [releasep
 
 De bestanden worden automatisch gebouwd door de workflow *Desktop (macOS + Windows)* zodra er in deze map iets verandert en het versienummer in `package.json` nieuw is.
 
-## Wat erin zit (v2.2.0)
+## Wat erin zit
 
-- **Home** met drie tegels: Live tv, Films en Series; instellingen en je account rechtsboven.
-- **Live tv**: groepen links (zoeken, Favorieten bovenaan), zenders met een **tijdlijn van de tv-gids**, en een gedeeld scherm met de zender die speelt, het programma en wat er hierna komt.
-  - Een zender kiezen opent hem **volledig scherm**. **Esc** gaat terug naar het gedeelde scherm, nog een keer Esc stopt het kijken, nog een keer gaat naar Home.
+- **Home**: de zender die je het laatst keek speelt zonder geluid op de achtergrond, met daaronder wat er nu op je favorieten is. Bovenaan Home, Live tv, Films en Series; instellingen en je account rechtsboven. Het beeld op de achtergrond kan uit bij Instellingen.
+- **Live tv**: groepen als knoppen (de eerste knop opent de hele lijst met zoeken) en zenders met een **tijdlijn van de tv-gids**; de zender speelt door op de achtergrond.
+  - Een zender kiezen opent hem **volledig scherm**. **Esc** gaat terug naar de gids, nog een keer Esc gaat naar Home.
   - Volledig scherm: **↑ ↓** of Page Up/Down = zappen, **Enter** of klikken = 3 seconden de zender en het programma.
   - Favoriet maken: **rechtsklik** op een zender of poster, of de ster.
   - Speelt een zender niet als HLS, dan probeert Parabol automatisch MPEG-TS.
-- **Films en Series**: groepen links, posters rechts met zoeken; series met seizoenen en afleveringen. Films en afleveringen gaan **verder waar je was gebleven**.
+- **Films en Series**: groepen als knoppen, posters eronder, met zoeken; series met seizoenen en afleveringen. Films en afleveringen gaan **verder waar je was gebleven**.
 - **Speler** voor films, series en terugkijken: afspeelbalk, ondertiteling laden (.srt/.vtt) of zoeken via OpenSubtitles, audiospoor kiezen, vorige/volgende aflevering.
 - **Tv-gids** per zender met **terugkijken** bij zenders die dat ondersteunen.
 - **Instellingen**: meerdere accounts, OpenSubtitles-key en **Groepen beheren**: per land in één keer aan of uit, of per groep.

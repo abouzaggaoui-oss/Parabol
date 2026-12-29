@@ -57,6 +57,7 @@ const ICONS = {
   visibility: '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>',
   chevron: '<path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>',
   check: '<path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>',
+  grid: '<path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/>',
   play: '<path d="M8 5v14l11-7z"/>',
   pause: '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>',
   replay10: '<path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8zm-1.1 11h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82v.74zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.11-.32.04-.29.04-.48v-.97z"/>',
@@ -180,32 +181,6 @@ function toast(message, ms = 3000) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
-/** Panel header with a title, subtitle and a search toggle (like the Android app). */
-function panelHeader({ title, subtitle, query, placeholder, onQuery, onBack }) {
-  const wrap = h('div');
-  const input = h('input.input', { type: 'search', placeholder, value: query || '' });
-  const searchRow = h('div.panel-search' + (query ? '' : '.hidden'), null, input);
-  const toggle = iconButton(query ? 'close' : 'search', query ? 'Zoeken sluiten' : 'Zoeken', () => {
-    const open = searchRow.classList.contains('hidden');
-    searchRow.classList.toggle('hidden', !open);
-    toggle.innerHTML = '';
-    toggle.appendChild(icon(open ? 'close' : 'search'));
-    if (open) input.focus();
-    else if (input.value) { input.value = ''; onQuery(''); }
-  });
-  input.addEventListener('input', () => onQuery(input.value));
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && input.value) { e.stopPropagation(); input.value = ''; onQuery(''); }
-  });
-  wrap.appendChild(h('div.panel-header', null,
-    onBack ? iconButton('back', 'Terug', onBack) : null,
-    h('div.titles', null, h('div.title.ellipsis', { text: title }), subtitle ? h('div.subtitle', { text: subtitle }) : null),
-    toggle
-  ));
-  wrap.appendChild(searchRow);
-  return wrap;
-}
-
 function topBar(title, onBack, ...actions) {
   return h('div.topbar', null,
     iconButton('back', 'Terug', onBack),
@@ -221,4 +196,139 @@ function clockEl() {
     el.textContent = formatTime(nowSeconds());
   }, 10000);
   return el;
+}
+
+// ---------- Navigation shared by the main screens ----------
+
+const FAVORITES_GROUP = '__favorites__';
+
+/** Top navigation: logo, the main screens, account, settings and the clock. */
+function topNav(current) {
+  const profile = Store.activeProfile();
+  const tabs = [['home', 'Home'], ['live', 'Live tv'], ['movies', 'Films'], ['series', 'Series']];
+  return h('div.topnav', null,
+    h('img', { src: 'img/logo.svg', alt: '' }),
+    tabs.map(([name, label]) => h('button.nav-tab' + (name === current ? '.selected' : ''), {
+      'aria-current': name === current ? 'page' : null, onclick: () => Router.tab(name),
+    }, label)),
+    h('div.grow'),
+    profile ? h('button.pill', { onclick: () => Router.root('accounts'), title: 'Account wisselen of toevoegen' },
+      icon('person'), h('span.ellipsis', { text: profile.name })) : null,
+    h('button.pill.round', { onclick: () => Router.go('settings'), title: 'Instellingen', 'aria-label': 'Instellingen' }, icon('settings')),
+    clockEl());
+}
+
+/**
+ * The groups as a row of chips. Accounts can have hundreds of groups, so the first button opens
+ * the whole list (with search); the second one searches inside the current group.
+ */
+function groupChips({ type, selectedId, favoritesCount, counts, query, placeholder, onQuery, onSelect }) {
+  const wrap = h('div.chips-wrap');
+  const input = h('input.input', { type: 'search', placeholder, value: query || '' });
+  const searchRow = h('div.chips-search' + (query ? '' : '.hidden'), null, input);
+  const searchBtn = h('button.pill.round' + (query ? '.selected' : ''), {
+    title: placeholder, 'aria-label': placeholder,
+    onclick: () => {
+      const open = searchRow.classList.toggle('hidden') === false;
+      searchBtn.classList.toggle('selected', open);
+      if (open) input.focus();
+      else if (input.value) { input.value = ''; onQuery(''); }
+    },
+  }, icon('search'));
+  input.addEventListener('input', () => onQuery(input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && input.value) { e.stopPropagation(); input.value = ''; onQuery(''); }
+  });
+  const chip = (id, label, extra) => h('button.pill' + (String(id) === String(selectedId) ? '.selected' : ''), {
+    onclick: () => onSelect(id), title: label,
+  }, extra, h('span.ellipsis', { text: label }));
+  const row = h('div.chips', null,
+    h('button.pill.round', {
+      title: 'Alle groepen', 'aria-label': 'Alle groepen',
+      onclick: () => groupsDrawer({ type, selectedId, favoritesCount, counts, onSelect }),
+    }, icon('grid')),
+    searchBtn,
+    chip(FAVORITES_GROUP, 'Favorieten', icon('star')),
+    visibleGroups(type, '').map((g) => chip(g.category_id, g.category_name)));
+  row.addEventListener('wheel', (e) => { if (!e.deltaX) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  wrap.appendChild(row);
+  wrap.appendChild(searchRow);
+  requestAnimationFrame(() => {
+    const sel = row.querySelector('.pill.selected:not(.round)');
+    if (sel && sel.offsetLeft + sel.offsetWidth > row.clientWidth - 48) row.scrollLeft = sel.offsetLeft - 200;
+  });
+  return wrap;
+}
+
+/** All groups with search, as a panel along the left edge. */
+function groupsDrawer({ type, selectedId, favoritesCount, counts, onSelect }) {
+  const list = h('div.list');
+  const input = h('input.input', { type: 'search', placeholder: 'Zoek groepen…' });
+  const backdrop = h('div.dialog-backdrop.drawer', null, h('div.drawer-panel', { role: 'dialog', 'aria-label': 'Groepen' },
+    h('div.drawer-title', { text: 'Groepen' }), input, list));
+  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); return; }
+    if (e.key === 'ArrowDown' && document.activeElement === input) { const f = list.querySelector('.menu-row'); if (f) f.focus(); e.preventDefault(); return; }
+    if (arrowNavigate(e, '.drawer .menu-row')) e.preventDefault();
+  };
+  const row = (id, label, count, extra) => h('button.menu-row' + (String(id) === String(selectedId) ? '.selected' : ''), {
+    onclick: () => { close(); onSelect(id); }, title: label,
+  }, extra, h('span.grow.ellipsis', { text: label }), h('span.count', { text: String(count) }));
+  const rows = () => {
+    list.innerHTML = '';
+    list.appendChild(row(FAVORITES_GROUP, 'Favorieten', favoritesCount, icon('star')));
+    visibleGroups(type, input.value).forEach((g) => list.appendChild(row(g.category_id, g.category_name, counts.get(String(g.category_id)) || 0)));
+    if (list.childElementCount === 1 && input.value) list.appendChild(h('div.empty', { text: 'Geen groepen gevonden.' }));
+  };
+  input.addEventListener('input', rows);
+  backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
+  document.addEventListener('keydown', onKey, true);
+  rows();
+  document.getElementById('dialogHost').appendChild(backdrop);
+  const sel = list.querySelector('.selected') || list.querySelector('.menu-row');
+  sel.scrollIntoView({ block: 'center' });
+  sel.focus({ preventScroll: true });
+}
+
+/** Arrow up/down moves focus between rows of the same kind (e.g. channels). */
+function arrowNavigate(e, selector) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return false;
+  const active = document.activeElement;
+  if (!active || !active.matches(selector)) return false;
+  const all = Array.from(document.querySelectorAll(selector));
+  const next = all[all.indexOf(active) + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
+  return true;
+}
+
+/**
+ * Arrow keys across a main screen. [zones] are selectors from top to bottom (navigation, chips,
+ * rows or posters). Left/right moves to the neighbour on the same line, up/down to the next line,
+ * and past the edge of a zone to the zone above or below it.
+ */
+function zoneNavigate(e, zones) {
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) || isTyping(e)) return false;
+  const lists = zones.map((z) => Array.from(document.querySelectorAll(z))).filter((l) => l.length);
+  const active = document.activeElement;
+  const at = lists.findIndex((l) => l.includes(active));
+  const to = (el) => { if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return true; };
+  if (at < 0) return lists.length ? to(lists[lists.length - 1][0]) : false;
+  const list = lists[at];
+  const i = list.indexOf(active);
+  const top = (el) => Math.round(el.getBoundingClientRect().top);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const next = list[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    return next && Math.abs(top(next) - top(active)) < 8 ? to(next) : true;
+  }
+  const dir = e.key === 'ArrowDown' ? 1 : -1;
+  const x = active.getBoundingClientRect().left;
+  let j = i + dir;
+  while (list[j] && Math.abs(top(list[j]) - top(active)) < 8) j += dir; // rest of this line
+  if (list[j]) {
+    const line = list.filter((el) => Math.abs(top(el) - top(list[j])) < 8);
+    return to(line.reduce((a, b) => (Math.abs(b.getBoundingClientRect().left - x) < Math.abs(a.getBoundingClientRect().left - x) ? b : a)));
+  }
+  const other = lists[at + dir];
+  return other ? to(other.find((el) => el.classList.contains('selected')) || other[0]) : true;
 }

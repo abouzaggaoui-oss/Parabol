@@ -10,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +48,7 @@ fun Modifier.tvFocusIndicator(interactionSource: InteractionSource, cornerRadius
     // Only draw the ring for remote/keyboard navigation, never on a touch screen.
     val isFocused = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val scale by animateFloatAsState(if (isFocused) 1.05f else 1f, label = "tvFocusScale")
-    val ringColor = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent
+    val ringColor = if (isFocused) FocusFill else Color.Transparent
     return this
         .scale(scale)
         .border(width = 2.dp, color = ringColor, shape = RoundedCornerShape(cornerRadius.dp))

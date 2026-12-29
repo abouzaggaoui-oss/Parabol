@@ -181,7 +181,8 @@ private fun AddTile(onAdd: () -> Unit) {
             stringResource(R.string.account_add_tile),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            textAlign = TextAlign.Center,
+            maxLines = 2
         )
     }
 }

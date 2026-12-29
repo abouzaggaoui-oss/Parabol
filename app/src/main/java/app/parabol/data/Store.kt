@@ -148,6 +148,23 @@ class Store(context: Context) {
         get() = prefs.getBoolean("useHls", true)
         set(v) = prefs.edit().putBoolean("useHls", v).apply()
 
+    // ---- Play the last channel (muted) behind Home and Live TV (device preference) ----
+    var homeVideo: Boolean
+        get() = prefs.getBoolean("homeVideo", true)
+        set(v) = prefs.edit().putBoolean("homeVideo", v).apply()
+
+    // ---- Last watched channel: group and channel (scoped to the active profile) ----
+    fun getLastChannel(): Pair<String?, Int>? {
+        val streamId = prefs.getInt("lastChannel_$activeProfileId", -1)
+        return if (streamId < 0) null else prefs.getString("lastGroup_$activeProfileId", null) to streamId
+    }
+
+    fun setLastChannel(groupId: String?, streamId: Int) {
+        val id = activeProfileId
+        if (id.isBlank()) return
+        prefs.edit().putString("lastGroup_$id", groupId).putInt("lastChannel_$id", streamId).apply()
+    }
+
     // ---- TV guide time correction in hours (scoped to the active profile) ----
     // Many providers deliver guide data shifted by the server's timezone; this lets the
     // user correct it per account, like other players do.

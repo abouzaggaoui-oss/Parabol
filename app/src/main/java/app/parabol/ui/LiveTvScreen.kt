@@ -11,18 +11,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Star
@@ -56,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,52 +85,53 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Width of the channel column in the guide timeline. The time ruler uses the same value. */
-private val ChannelColumnWidth = 230.dp
+private val ChannelColumnWidth = 220.dp
+
+/** Amber glass: what is on now. */
+private val LiveBlock = Color(0xD9574532)
 
 /**
- * Live TV: groups, channel list with guide timeline, and a split view while watching.
+ * Live TV: the channel keeps playing behind the guide.
  *
- * Browse:      groups menu (left)  |  channels with an EPG timeline of the coming programmes.
- * Split view:  groups  |  channels  |  preview: the playing channel + now / up next.
- * Full screen: picking a channel always goes full screen. Back returns to split view,
- *              back again stops playback, back again returns to Home.
+ * TV/tablet:   the programme the remote points at, the groups as chips, and the channels with a
+ *              timeline (or "now / next / later" when video in the background is switched off).
+ * Phone:       the video on top, the groups as chips and the channels as a list.
+ * Full screen: picking a channel always goes full screen. Back returns to the guide.
  *
- * The video is a single PlayerView that is positioned over the preview slot in split view and
- * stretched to the whole screen in full screen, so switching never restarts the stream.
- *
- * On a phone in portrait the groups and channels don't fit side by side, so they are shown
- * one after the other (groups -> channels), and split view puts the video above the list.
+ * The video is a single PlayerView that is only moved and resized, so switching between the
+ * guide and full screen never restarts the stream.
  */
 @Composable
-fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Unit) {
+fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int) -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val nowSeconds = rememberNowSeconds()
 
     // ---- Browse state ----
-    var groupQuery by rememberSaveable { mutableStateOf("") }
     var channelQuery by rememberSaveable { mutableStateOf("") }
-    var selectedGroupId by rememberSaveable { mutableStateOf(vm.lastLiveGroupId) }
+    var selectedGroupId by rememberSaveable { mutableStateOf(vm.resumeLiveSession?.groupId ?: vm.lastLiveGroupId) }
+    /** Channel the remote pointed at last: shown large above the guide. */
+    var pointedId by remember { mutableStateOf<Int?>(null) }
+    val backgroundVideo = remember { vm.store.homeVideo }
 
     // ---- Playback state ----
     var session by remember { mutableStateOf<LiveSession?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
+    /** The channel started by itself behind the guide: no sound until the user picks it. */
+    var muted by remember { mutableStateOf(false) }
     var bannerTick by remember { mutableIntStateOf(0) }
     var exo by remember { mutableStateOf<ExoPlayer?>(null) }
     val tsFallbackTried = remember { mutableSetOf<String>() }
     val videoPlaceholder = LocalLiveVideoPlaceholder.current
 
     // ---- Focus ----
-    val groupFocus = remember { FocusRequester() }
     val firstChannelFocus = remember { FocusRequester() }
     val playingChannelFocus = remember { FocusRequester() }
     var focusChannelsTick by remember { mutableIntStateOf(0) }
     val channelListState = rememberLazyListState()
 
     // ---- Data ----
-    val groups = remember(groupQuery, vm.liveCategories, vm.hiddenGroups) {
-        vm.filterLiveCategories(groupQuery)
-    }
+    val groups = remember(vm.liveCategories, vm.hiddenGroups) { vm.filterLiveCategories("") }
     // distinctBy: some providers list a channel twice, and list keys must be unique.
     val channelsByGroup = remember(vm.liveStreams) {
         vm.liveStreams.groupBy { it.categoryId }.mapValues { (_, v) -> v.distinctBy { it.streamId } }
@@ -143,12 +147,6 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
         if (channelQuery.isBlank()) groupChannels
         else groupChannels.filter { it.name.contains(channelQuery, ignoreCase = true) }
     }
-    val groupTitle = when (selectedGroupId) {
-        null -> stringResource(R.string.choose_group)
-        FAVORITES_GROUP -> stringResource(R.string.tab_favorites)
-        else -> vm.liveCategories.firstOrNull { it.categoryId == selectedGroupId }?.categoryName ?: ""
-    }
-
     // ---- Playback control ----
     fun ensurePlayer(): ExoPlayer = exo ?: PlayerFactory.create(context).also { player ->
         player.addListener(object : Player.Listener {
@@ -167,19 +165,24 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
                     player.play()
                     return
                 }
-                Toast.makeText(context, context.getString(R.string.player_error), Toast.LENGTH_LONG).show()
+                // A preview that doesn't work isn't worth a message: the user didn't ask for it.
+                if (muted) session = null
+                else Toast.makeText(context, context.getString(R.string.player_error), Toast.LENGTH_LONG).show()
             }
         })
         exo = player
     }
 
-    fun play(list: List<LiveStream>, index: Int, goFullscreen: Boolean = true) {
+    fun play(list: List<LiveStream>, index: Int, goFullscreen: Boolean = true, silent: Boolean = false) {
         if (list.isEmpty()) return
         val i = ((index % list.size) + list.size) % list.size // wrap around when zapping
         val channel = list[i]
         session = LiveSession(selectedGroupId, list, i)
+        muted = silent
+        if (!silent) vm.store.setLastChannel(selectedGroupId, channel.streamId)
         if (videoPlaceholder == null) {
             val player = ensurePlayer()
+            player.volume = if (silent) 0f else 1f
             player.setMediaItem(MediaItem.fromUri(vm.liveUrl(channel.streamId)))
             player.prepare()
             player.playWhenReady = true
@@ -202,49 +205,81 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
         fullscreen = false
     }
 
+    /** Opens the channel full screen; one that already plays (muted) continues with sound. */
+    fun watch(list: List<LiveStream>, index: Int) {
+        val current = session?.let { it.channels[it.index] }
+        val target = list[index]
+        if (current?.streamId != target.streamId) {
+            play(list, index)
+            return
+        }
+        session = LiveSession(selectedGroupId, list, index)
+        muted = false
+        exo?.volume = 1f
+        vm.store.setLastChannel(selectedGroupId, target.streamId)
+        fullscreen = true
+        bannerTick++
+    }
+
+    /** Leaves for another screen; the stream stops first, so two never run at the same time. */
+    fun leave(route: String) {
+        stop()
+        onOpen(route)
+    }
+
+    /** Remote focus to the channel that is playing, or else to the first one. */
+    suspend fun focusChannels() {
+        val playingId = session?.let { it.channels[it.index].streamId }
+        val index = channels.indexOfFirst { it.streamId == playingId }
+        channelListState.scrollToItem(index.coerceAtLeast(0))
+        (if (index >= 0) playingChannelFocus else firstChannelFocus).requestAfterLayout()
+    }
+
     fun openGuide(channel: LiveStream) {
-        // Resume this channel in split view when the user comes back from the full guide.
-        vm.resumeLiveSession = session
+        // Continue this channel behind the guide when the user comes back.
+        vm.resumeLiveSession = session.takeUnless { muted }
         onOpenGuide(channel.streamId)
     }
 
     // ---- Effects ----
+    // Open on a group straight away, so the channel list isn't empty.
+    LaunchedEffect(groups, favorites.isNotEmpty()) {
+        if (selectedGroupId == null) {
+            selectedGroupId = if (favorites.isNotEmpty()) FAVORITES_GROUP else groups.firstOrNull()?.categoryId
+        }
+    }
+
     LaunchedEffect(selectedGroupId) {
         vm.lastLiveGroupId = selectedGroupId
-        channelQuery = ""
+        pointedId = null
+        if (channelQuery.isNotEmpty()) channelQuery = ""
         channelListState.scrollToItem(0)
     }
 
     LaunchedEffect(Unit) {
         val resume = vm.resumeLiveSession
+        val full = vm.resumeFullscreen
+        vm.resumeLiveSession = null
+        vm.resumeFullscreen = false
         if (resume != null) {
-            vm.resumeLiveSession = null
-            selectedGroupId = resume.groupId
-            play(resume.channels, resume.index, goFullscreen = false)
-        } else {
-            groupFocus.requestAfterLayout()
+            play(resume.channels, resume.index, goFullscreen = full)
+        } else if (videoPlaceholder != null || vm.previewAllowed()) {
+            vm.startSession()?.let { play(it.channels, it.index, goFullscreen = false, silent = true) }
         }
     }
 
-    LaunchedEffect(focusChannelsTick) {
-        if (focusChannelsTick > 0) {
-            withFrameNanosSafe()
-            if (runCatching { firstChannelFocus.requestFocus() }.isFailure) {
-                runCatching { playingChannelFocus.requestFocus() }
-            }
-        }
+    // First focus, once there are channels to point at.
+    LaunchedEffect(channels.isNotEmpty()) {
+        if (channels.isNotEmpty() && !fullscreen && pointedId == null && channelQuery.isEmpty()) focusChannels()
     }
+
+    LaunchedEffect(focusChannelsTick) { if (focusChannelsTick > 0) focusChannels() }
 
     // Back from full screen: put focus on the channel that is playing.
+    var wasFullscreen by remember { mutableStateOf(false) }
     LaunchedEffect(fullscreen) {
-        val s = session
-        if (!fullscreen && s != null) {
-            val index = channels.indexOfFirst { it.streamId == s.channels[s.index].streamId }
-            if (index >= 0) {
-                channelListState.scrollToItem(index)
-                playingChannelFocus.requestAfterLayout()
-            }
-        }
+        if (wasFullscreen && !fullscreen) focusChannels()
+        wasFullscreen = fullscreen
     }
 
     // Full screen: hide the system bars, and turn a phone to landscape.
@@ -291,10 +326,6 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
         }
     }
 
-    // ---- Back: full screen -> split view -> stop playback -> (phone) groups -> Home ----
-    BackHandler(enabled = fullscreen) { fullscreen = false }
-    BackHandler(enabled = !fullscreen && session != null) { stop() }
-
     // ---- Layout ----
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var slotCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -306,98 +337,74 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
             .onGloballyPositioned { rootCoords = it }
     ) {
         val wide = maxWidth >= 600.dp
-        val screenWidth = maxWidth
-        BackHandler(enabled = !wide && !fullscreen && session == null && selectedGroupId != null) {
-            selectedGroupId = null
-        }
-
+        val tall = maxHeight >= 480.dp
         val playing = session?.let { it.channels[it.index] }
 
-        val onSelectGroup: (String) -> Unit = { id ->
-            selectedGroupId = id
-            focusChannelsTick++
+        // Back: full screen -> guide -> (phone: stop the video) -> Home
+        BackHandler(enabled = !fullscreen) {
+            if (!wide && session != null && !muted) stop() else leave("home")
         }
-        val channelsPanel: @Composable (Modifier, Boolean) -> Unit = { modifier, showBack ->
+        BackHandler(enabled = fullscreen) {
+            fullscreen = false
+            if (wide && !backgroundVideo) stop()
+        }
+
+        val chips: @Composable () -> Unit = {
+            GroupChips(
+                groups = groups,
+                counts = counts,
+                favoritesCount = favorites.size,
+                selectedId = selectedGroupId,
+                onSelect = { selectedGroupId = it; focusChannelsTick++ },
+                query = channelQuery,
+                onQueryChange = { channelQuery = it },
+                searchHint = stringResource(R.string.search_channels),
+                edge = if (wide) WidePadding else 16.dp
+            )
+        }
+        val channelList: @Composable (Modifier) -> Unit = { modifier ->
             ChannelsPanel(
                 modifier = modifier,
                 vm = vm,
-                title = groupTitle,
                 channels = channels,
                 isFavoritesGroup = selectedGroupId == FAVORITES_GROUP,
                 query = channelQuery,
-                onQueryChange = { channelQuery = it },
                 playingStreamId = playing?.streamId,
                 nowSeconds = nowSeconds,
                 listState = channelListState,
                 firstFocus = firstChannelFocus,
                 playingFocus = playingChannelFocus,
-                onBack = if (showBack) ({ selectedGroupId = null }) else null,
-                onPlay = { index ->
-                    val target = channels[index]
-                    if (playing?.streamId == target.streamId) {
-                        fullscreen = true
-                    } else {
-                        play(channels, index)
-                    }
-                },
-                onToggleFavorite = { vm.toggleFavorite("live:${it.streamId}") }
-            )
-        }
-        val groupsPanel: @Composable (Modifier) -> Unit = { modifier ->
-            GroupsPanel(
-                modifier = modifier,
-                groups = groups,
-                counts = counts,
-                favoritesCount = favorites.size,
-                selectedId = selectedGroupId,
-                onSelect = onSelectGroup,
-                query = groupQuery,
-                onQueryChange = { groupQuery = it },
-                focusRequester = groupFocus
+                wide = wide,
+                timeline = backgroundVideo,
+                onPlay = { watch(channels, it) },
+                onToggleFavorite = { vm.toggleFavorite("live:${it.streamId}") },
+                onPoint = { pointedId = it.streamId }
             )
         }
 
-        // On TV/tablet, open on a group straight away so the channel list isn't empty.
-        LaunchedEffect(wide, groups, favorites.isNotEmpty()) {
-            if (wide && selectedGroupId == null) {
-                selectedGroupId = if (favorites.isNotEmpty()) FAVORITES_GROUP else groups.firstOrNull()?.categoryId
-            }
-        }
-
-        Column(Modifier.fillMaxSize()) {
-            ScreenTopBar(
-                title = stringResource(R.string.tab_live),
-                onBack = {
-                    when {
-                        session != null -> { stop() }
-                        !wide && selectedGroupId != null -> { selectedGroupId = null }
-                        else -> { onBack() }
-                    }
-                },
-                actions = { ClockText(nowSeconds, Modifier.padding(end = 12.dp)) }
-            )
-            if (wide) {
-                Row(Modifier.fillMaxSize()) {
-                    groupsPanel(Modifier.width(if (playing != null) 220.dp else 260.dp).fillMaxHeight())
-                    VerticalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    channelsPanel(Modifier.weight(1f).fillMaxHeight(), false)
-                    if (playing != null) {
-                        VerticalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                        PreviewPanel(
-                            modifier = Modifier
-                                .width((screenWidth * 0.36f).coerceIn(300.dp, 460.dp))
-                                .fillMaxHeight(),
-                            vm = vm,
-                            channel = playing,
-                            nowSeconds = nowSeconds,
-                            onSlotPositioned = { slotCoords = it },
-                            onFullscreen = { fullscreen = true },
-                            onGuide = { openGuide(playing) }
-                        )
-                    }
-                }
-            } else if (playing != null) {
+        if (wide) {
+            if (playing == null) DuskBackground()
+            Box(Modifier.fillMaxSize().zIndex(1f)) {
+                VideoScrim(strong = true)
                 Column(Modifier.fillMaxSize()) {
+                    TopNav(vm, MainTab.LIVE, nowSeconds, ::leave)
+                    val pointed = channels.firstOrNull { it.streamId == pointedId } ?: playing ?: channels.firstOrNull()
+                    if (tall && pointed != null) PointedProgramme(
+                        vm = vm,
+                        channel = pointed,
+                        nowSeconds = nowSeconds,
+                        onGuide = { openGuide(pointed) },
+                        modifier = Modifier.padding(start = WidePadding, end = WidePadding, top = 18.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    chips()
+                    Spacer(Modifier.height(10.dp))
+                    channelList(Modifier.weight(1f).padding(horizontal = WidePadding - 8.dp))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                if (playing != null) {
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -409,31 +416,32 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
                         vm = vm,
                         channel = playing,
                         nowSeconds = nowSeconds,
-                        onFullscreen = { fullscreen = true },
+                        onFullscreen = { session?.let { watch(it.channels, it.index) } },
                         onGuide = { openGuide(playing) }
                     )
-                    channelsPanel(Modifier.weight(1f), false)
+                } else {
+                    PhoneTitleBar(stringResource(R.string.tab_live))
                 }
-            } else if (selectedGroupId == null) {
-                groupsPanel(Modifier.fillMaxSize())
-            } else {
-                channelsPanel(Modifier.fillMaxSize(), true)
+                Spacer(Modifier.height(10.dp))
+                chips()
+                channelList(Modifier.weight(1f).padding(top = 4.dp))
+                BottomNav(MainTab.LIVE, ::leave)
             }
         }
 
-        // ---- Video layer: over the preview slot, or the whole screen ----
+        // ---- Video layer: behind the guide, over the slot (phone), or the whole screen ----
         val livePlayer = exo
         if (playing != null && (livePlayer != null || videoPlaceholder != null)) {
             val density = LocalDensity.current
             val bounds: Rect? = run {
                 val root = rootCoords
                 val slot = slotCoords
-                if (!fullscreen && root != null && slot != null && root.isAttached && slot.isAttached) {
+                if (!wide && !fullscreen && root != null && slot != null && root.isAttached && slot.isAttached) {
                     root.localBoundingBoxOf(slot, clipBounds = false)
                 } else null
             }
             val videoModifier = when {
-                fullscreen -> Modifier.fillMaxSize()
+                fullscreen || wide -> Modifier.fillMaxSize()
                 bounds != null -> with(density) {
                     Modifier
                         .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
@@ -441,17 +449,19 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
                 }
                 else -> Modifier.size(0.dp)
             }
-            Box(videoModifier.background(Color.Black)) {
+            Box(videoModifier.zIndex(if (fullscreen) 2f else 0.5f).background(Color.Black)) {
                 if (videoPlaceholder != null) videoPlaceholder() else AndroidView(
                     factory = { ctx ->
                         PlayerView(ctx).apply {
                             useController = false // live TV: no seek bar, no LIVE badge
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            keepScreenOn = true
                             player = livePlayer
                         }
                     },
-                    update = { it.player = livePlayer },
+                    update = {
+                        it.player = livePlayer
+                        it.keepScreenOn = !muted // a preview must not keep the TV awake
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
                 if (fullscreen) {
@@ -467,12 +477,14 @@ fun LiveTvScreen(vm: MainViewModel, onBack: () -> Unit, onOpenGuide: (Int) -> Un
                         bannerTick = bannerTick,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
-                } else {
-                    // Split view: tapping the video goes (back) to full screen.
+                } else if (!wide) {
+                    // Phone: tapping the video goes (back) to full screen.
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .pointerInput(Unit) { detectTapGestures(onTap = { fullscreen = true }) }
+                            .pointerInput(Unit) {
+                                detectTapGestures(onTap = { session?.let { watch(it.channels, it.index) } })
+                            }
                     )
                 }
             }
@@ -554,7 +566,7 @@ private fun LiveBanner(
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE60E1116))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, NightBg.copy(alpha = 0.92f))))
                 .padding(horizontal = 32.dp, vertical = 24.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -612,29 +624,21 @@ private fun LiveBanner(
 private fun ChannelsPanel(
     modifier: Modifier,
     vm: MainViewModel,
-    title: String,
     channels: List<LiveStream>,
     isFavoritesGroup: Boolean,
     query: String,
-    onQueryChange: (String) -> Unit,
     playingStreamId: Int?,
     nowSeconds: Long,
     listState: LazyListState,
     firstFocus: FocusRequester,
     playingFocus: FocusRequester,
-    onBack: (() -> Unit)?,
+    wide: Boolean,
+    timeline: Boolean,
     onPlay: (Int) -> Unit,
-    onToggleFavorite: (LiveStream) -> Unit
+    onToggleFavorite: (LiveStream) -> Unit,
+    onPoint: (LiveStream) -> Unit
 ) {
     Column(modifier) {
-        PanelHeader(
-            title = title,
-            subtitle = stringResource(R.string.count_channels, channels.size),
-            query = query,
-            onQueryChange = onQueryChange,
-            searchHint = stringResource(R.string.search_channels),
-            onBack = onBack
-        )
         if (channels.isEmpty()) {
             EmptyBox(
                 stringResource(
@@ -644,13 +648,11 @@ private fun ChannelsPanel(
             return@Column
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // The timeline needs room; in a narrow panel show now / next as text instead.
-            val timeline = maxWidth >= 560.dp
             val windowLength = if (maxWidth - ChannelColumnWidth > 900.dp) 3 * 3600L else 2 * 3600L
             val windowStart = nowSeconds - nowSeconds % 1800 // round down to the half hour
 
             Column(Modifier.fillMaxSize()) {
-                if (timeline) TimeRuler(windowStart, windowLength, nowSeconds)
+                if (wide) { if (timeline) TimeRuler(windowStart, windowLength, nowSeconds) else NowNextHeader() }
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(top = 6.dp, bottom = 16.dp),
@@ -665,17 +667,19 @@ private fun ChannelsPanel(
                             else -> null
                         }
                         val isFavorite = vm.isFavorite("live:${channel.streamId}")
-                        if (timeline) {
-                            TimelineChannelRow(
+                        if (wide) {
+                            GuideRow(
                                 vm = vm,
                                 channel = channel,
                                 number = channel.num ?: (index + 1),
                                 isPlaying = isPlaying,
                                 isFavorite = isFavorite,
                                 nowSeconds = nowSeconds,
+                                timeline = timeline,
                                 windowStart = windowStart,
                                 windowLength = windowLength,
                                 focusRequester = requester,
+                                onPoint = { onPoint(channel) },
                                 onClick = { onPlay(index) },
                                 onLongClick = { onToggleFavorite(channel) }
                             )
@@ -738,29 +742,55 @@ private fun TimeRuler(windowStart: Long, windowLength: Long, nowSeconds: Long) {
     }
 }
 
+/** Column titles of the calm view without a timeline. */
 @Composable
-private fun TimelineChannelRow(
+private fun NowNextHeader() {
+    Row(Modifier.fillMaxWidth().height(26.dp).padding(horizontal = 8.dp)) {
+        Spacer(Modifier.width(ChannelColumnWidth))
+        listOf(R.string.epg_now, R.string.epg_next, R.string.epg_later).forEach {
+            Text(
+                stringResource(it), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(start = 14.dp)
+            )
+        }
+    }
+}
+
+/** One channel in the guide on TV/tablet; what is on now turns white under the remote. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GuideRow(
     vm: MainViewModel,
     channel: LiveStream,
     number: Int,
     isPlaying: Boolean,
     isFavorite: Boolean,
     nowSeconds: Long,
+    timeline: Boolean,
     windowStart: Long,
     windowLength: Long,
     focusRequester: FocusRequester?,
+    onPoint: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val source = remember { MutableInteractionSource() }
+    val focused = source.isRemoteFocused()
+    LaunchedEffect(focused) { if (focused) onPoint() }
+    val epg = vm.nowAndNext(channel.streamId, nowSeconds)
+    // Without a programme there is no block to turn white, so the channel itself does.
+    val identityFocused = focused && epg.current == null
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .tvClickable(cornerRadius = 10, focusRequester = focusRequester, onLongClick = onLongClick, onClick = onClick)
-            .background(
-                if (isPlaying) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(10.dp)
+            .height(60.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) PillFill.copy(alpha = 0.55f) else Color.Transparent)
+            .combinedClickable(
+                interactionSource = source, indication = LocalIndication.current,
+                onLongClick = onLongClick, onClick = onClick
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -769,19 +799,51 @@ private fun TimelineChannelRow(
             number = number,
             isPlaying = isPlaying,
             isFavorite = isFavorite,
-            modifier = Modifier.width(ChannelColumnWidth)
-        )
-        TimelineStrip(
-            vm = vm,
-            streamId = channel.streamId,
-            nowSeconds = nowSeconds,
-            windowStart = windowStart,
-            windowLength = windowLength,
+            focused = identityFocused,
             modifier = Modifier
-                .weight(1f)
+                .width(ChannelColumnWidth)
                 .fillMaxHeight()
-                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .background(if (identityFocused) FocusFill else Color.Transparent, RoundedCornerShape(10.dp))
         )
+        if (timeline) {
+            TimelineStrip(
+                vm = vm,
+                streamId = channel.streamId,
+                focused = focused,
+                nowSeconds = nowSeconds,
+                windowStart = windowStart,
+                windowLength = windowLength,
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 4.dp)
+            )
+        } else {
+            val offset = vm.epgOffsetHours
+            (listOf(epg.current) + List(2) { epg.next.getOrNull(it) }).forEachIndexed { i, programme ->
+                val isNow = i == 0
+                val white = isNow && focused && programme != null
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(end = 4.dp)
+                        .background(
+                            if (white) FocusFill else if (isNow && programme != null) PillFill else Color.Transparent,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    val ink = if (white) FocusInk else MaterialTheme.colorScheme.onSurface
+                    Text(
+                        programme?.title ?: if (isNow) stringResource(R.string.no_epg) else "",
+                        fontSize = 15.sp, color = ink, fontWeight = if (isNow) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    if (programme != null) Text(
+                        formatEpochTime(programme.startSeconds(offset)), fontSize = 12.sp, color = ink.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -790,6 +852,7 @@ private fun TimelineChannelRow(
 private fun TimelineStrip(
     vm: MainViewModel,
     streamId: Int,
+    focused: Boolean,
     nowSeconds: Long,
     windowStart: Long,
     windowLength: Long,
@@ -803,6 +866,7 @@ private fun TimelineStrip(
     }
     BoxWithConstraints(modifier) {
         val widthPx = constraints.maxWidth.toFloat()
+        val nowX = (nowSeconds - windowStart).toFloat() / windowLength * widthPx
         val density = LocalDensity.current
         if (visible.isEmpty()) {
             Text(
@@ -820,23 +884,30 @@ private fun TimelineStrip(
                 val w = (end - start).toFloat() / windowLength * widthPx
                 val isNow = programme.startSeconds(offset) <= nowSeconds && programme.stopSeconds(offset) > nowSeconds
                 val wDp = with(density) { w.toDp() }
+                // Start the title after the line that marks "now", unless that leaves no room for it.
+                val beforeNow = with(density) { (nowX - x).toDp() }
+                val titleStart = if (isNow && wDp - beforeNow > 60.dp) maxOf(beforeNow + 10.dp, 12.dp) else 12.dp
                 Box(
                     Modifier
                         .offset { IntOffset(x.roundToInt(), 0) }
                         .width((wDp - 3.dp).coerceAtLeast(1.dp))
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
-                            if (isNow) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            when {
+                                isNow && focused -> FocusFill
+                                isNow -> LiveBlock
+                                else -> PillFill
+                            }
                         )
-                        .padding(horizontal = 8.dp),
+                        .padding(start = titleStart, end = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (wDp > 40.dp) {
                         Text(
                             programme.title,
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
+                            color = if (isNow && focused) FocusInk else MaterialTheme.colorScheme.onSurface,
                             fontWeight = if (isNow) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -845,7 +916,6 @@ private fun TimelineStrip(
                 }
             }
         }
-        val nowX = (nowSeconds - windowStart).toFloat() / windowLength * widthPx
         Box(
             Modifier
                 .offset { IntOffset(nowX.roundToInt(), 0) }
@@ -940,13 +1010,14 @@ private fun ChannelIdentity(
     number: Int,
     isPlaying: Boolean,
     isFavorite: Boolean,
+    focused: Boolean,
     modifier: Modifier
 ) {
     Row(modifier.padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             number.toString(),
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (focused) FocusInk else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(34.dp)
         )
         ChannelLogo(channel, 40.dp)
@@ -954,7 +1025,7 @@ private fun ChannelIdentity(
         Text(
             channel.name,
             style = MaterialTheme.typography.titleSmall,
-            color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (focused) FocusInk else if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -970,133 +1041,47 @@ private fun ChannelIdentity(
     }
 }
 
-// ---------------- Split view: preview of the playing channel ----------------
+// ---------------- Above the guide ----------------
 
+/** The programme on the channel the remote points at, with the actions for that channel. */
 @Composable
-private fun PreviewPanel(
-    modifier: Modifier,
+private fun PointedProgramme(
     vm: MainViewModel,
     channel: LiveStream,
     nowSeconds: Long,
-    onSlotPositioned: (LayoutCoordinates) -> Unit,
-    onFullscreen: () -> Unit,
-    onGuide: () -> Unit
+    onGuide: () -> Unit,
+    modifier: Modifier
 ) {
-    val epg = vm.nowAndNext(channel.streamId, nowSeconds)
-    val offset = vm.epgOffsetHours
+    val current = vm.nowAndNext(channel.streamId, nowSeconds).current
     val isFavorite = vm.isFavorite("live:${channel.streamId}")
-
-    Column(
-        modifier
-            .verticalScroll(rememberScrollState())
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 32.dp)
-    ) {
-        // The video is drawn over this slot by the screen's video layer.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black)
-                .onGloballyPositioned { onSlotPositioned(it) }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (current != null) channel.name + "  ·  " + timeRange(current, vm.epgOffsetHours)
+                else stringResource(R.string.no_epg),
+                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+            )
+            // One line of a fixed height, so the guide below never jumps.
+            Text(
+                current?.title ?: channel.name, fontSize = 46.sp, lineHeight = 54.sp, letterSpacing = (-1.2).sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Pill(
+            onClick = { vm.toggleFavorite("live:${channel.streamId}") },
+            icon = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+            contentDescription = stringResource(if (isFavorite) R.string.favorite_remove else R.string.favorite_add),
+            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)
         )
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ChannelLogo(channel, 36.dp)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                channel.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        val current = epg.current
-        if (current != null) {
-            Text(
-                stringResource(R.string.epg_now).uppercase() + "  ·  " + timeRange(current, offset),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(current.title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            ProgrammeProgress(current, offset, nowSeconds, Modifier.fillMaxWidth())
-            if (current.description.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    current.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 6,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        } else {
-            Text(
-                stringResource(R.string.no_epg),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onFullscreen) {
-                Icon(Icons.Default.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_fullscreen))
-            }
-            OutlinedButton(onClick = { vm.toggleFavorite("live:${channel.streamId}") }) {
-                Icon(
-                    if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.favorite_remove else R.string.favorite_add
-                    ),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            OutlinedButton(onClick = onGuide) {
-                Icon(Icons.Default.ViewList, contentDescription = stringResource(R.string.epg_title), modifier = Modifier.size(18.dp))
-            }
-        }
-
-        if (epg.next.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(R.string.up_next),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            // Each row is a focus stop, so the remote can move down and the panel scrolls along.
-            epg.next.take(5).forEach { programme ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .tvClickable(cornerRadius = 8, onClick = onGuide)
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        formatEpochTime(programme.startSeconds(offset)),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.width(52.dp)
-                    )
-                    Text(
-                        programme.title,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        Pill(
+            onClick = onGuide, icon = Icons.Default.ViewList, contentDescription = stringResource(R.string.epg_title),
+            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
+        )
     }
 }
 
-/** Phone split view: the line under the video with the programme and quick actions. */
+/** Phone: the line under the video with the programme and quick actions. */
 @Composable
 private fun CompactNowBar(
     vm: MainViewModel,
@@ -1163,7 +1148,7 @@ private fun ChannelLogo(channel: LiveStream, size: androidx.compose.ui.unit.Dp) 
 }
 
 @Composable
-private fun ProgrammeProgress(programme: EpgListing, offsetHours: Int, nowSeconds: Long, modifier: Modifier) {
+fun ProgrammeProgress(programme: EpgListing, offsetHours: Int, nowSeconds: Long, modifier: Modifier, color: Color? = null) {
     val start = programme.startSeconds(offsetHours)
     val stop = programme.stopSeconds(offsetHours)
     val progress = if (stop > start) ((nowSeconds - start).toFloat() / (stop - start)).coerceIn(0f, 1f) else 0f
@@ -1172,17 +1157,13 @@ private fun ProgrammeProgress(programme: EpgListing, offsetHours: Int, nowSecond
         modifier = modifier
             .height(3.dp)
             .clip(RoundedCornerShape(2.dp)),
-        color = MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+        color = color ?: MaterialTheme.colorScheme.primary,
+        trackColor = (color ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.25f)
     )
 }
 
 private fun timeRange(programme: EpgListing, offsetHours: Int): String =
     formatEpochTime(programme.startSeconds(offsetHours)) + " – " + formatEpochTime(programme.stopSeconds(offsetHours))
-
-private suspend fun withFrameNanosSafe() {
-    androidx.compose.runtime.withFrameNanos { }
-}
 
 private fun Context.findActivity(): Activity? {
     var ctx: Context? = this

@@ -1,6 +1,5 @@
 package app.parabol.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -10,10 +9,13 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.parabol.MainViewModel
 import app.parabol.NightBg
@@ -32,34 +34,29 @@ private data class BrowseItem(
     val extension: String?
 )
 
-/**
- * Movies and Series: the same layout as Live TV — groups menu on the left (with search and
- * Favorites) and a poster grid with search on the right.
- * On a phone in portrait the groups and the grid are shown one after the other.
- */
+/** Movies and Series: the groups as chips with a poster grid underneath. */
 @Composable
 fun BrowseScreen(
     vm: MainViewModel,
     type: BrowseType,
-    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
     onOpenSeries: (Int) -> Unit,
     initialGroupId: String? = null
 ) {
     val context = LocalContext.current
     val isMovies = type == BrowseType.MOVIES
 
-    var groupQuery by rememberSaveable { mutableStateOf("") }
     var titleQuery by rememberSaveable { mutableStateOf("") }
     var selectedGroupId by rememberSaveable { mutableStateOf(initialGroupId) }
+    var shownGroupId by rememberSaveable { mutableStateOf(initialGroupId) }
 
-    val groupFocus = remember { FocusRequester() }
     val firstItemFocus = remember { FocusRequester() }
     var focusItemsTick by remember { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
 
     val categories = if (isMovies) vm.vodCategories else vm.seriesCategories
-    val groups = remember(groupQuery, categories, vm.hiddenGroups) {
-        if (isMovies) vm.filterVodCategories(groupQuery) else vm.filterSeriesCategories(groupQuery)
+    val groups = remember(categories, vm.hiddenGroups) {
+        if (isMovies) vm.filterVodCategories("") else vm.filterSeriesCategories("")
     }
     val allItems = remember(vm.vodStreams, vm.seriesList, type) {
         if (isMovies) vm.vodStreams.map {
@@ -82,16 +79,31 @@ fun BrowseScreen(
         else groupItems.filter { it.name.contains(titleQuery, ignoreCase = true) }
     }
     val groupTitle = when (selectedGroupId) {
-        null -> stringResource(R.string.choose_group)
+        null -> ""
         FAVORITES_GROUP -> stringResource(R.string.tab_favorites)
         else -> categories.firstOrNull { it.categoryId == selectedGroupId }?.categoryName ?: ""
     }
 
     LaunchedEffect(selectedGroupId) {
-        titleQuery = ""
-        gridState.scrollToItem(0)
+        // Coming back from a title: keep the search and the place in the grid.
+        if (shownGroupId != selectedGroupId) {
+            titleQuery = ""
+            gridState.scrollToItem(0)
+            shownGroupId = selectedGroupId
+        }
     }
-    LaunchedEffect(Unit) { groupFocus.requestAfterLayout() }
+    LaunchedEffect(groups, favorites.isNotEmpty()) {
+        if (selectedGroupId == null) {
+            selectedGroupId = if (favorites.isNotEmpty()) FAVORITES_GROUP else groups.firstOrNull()?.categoryId
+        }
+    }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(items.isNotEmpty()) {
+        if (items.isNotEmpty() && !focused) {
+            focused = true
+            firstItemFocus.requestAfterLayout()
+        }
+    }
     LaunchedEffect(focusItemsTick) { if (focusItemsTick > 0) firstItemFocus.requestAfterLayout() }
 
     val open: (BrowseItem) -> Unit = { item ->
@@ -99,22 +111,23 @@ fun BrowseScreen(
         else onOpenSeries(item.id)
     }
 
+    val nowSeconds = rememberNowSeconds()
+    val tab = if (isMovies) MainTab.MOVIES else MainTab.SERIES
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(NightBg)
     ) {
         val wide = maxWidth >= 600.dp
-        BackHandler(enabled = !wide && selectedGroupId != null) { selectedGroupId = null }
-        LaunchedEffect(wide, groups, favorites.isNotEmpty()) {
-            if (wide && selectedGroupId == null) {
-                selectedGroupId = if (favorites.isNotEmpty()) FAVORITES_GROUP else groups.firstOrNull()?.categoryId
+        val edge = if (wide) WidePadding else 16.dp
+        Column(Modifier.fillMaxSize()) {
+            if (wide) {
+                TopNav(vm, tab, nowSeconds, onOpen)
+                Spacer(Modifier.height(18.dp))
+            } else {
+                PhoneTitleBar(stringResource(tab.label))
             }
-        }
-
-        val groupsPanel: @Composable (Modifier) -> Unit = { modifier ->
-            GroupsPanel(
-                modifier = modifier,
+            GroupChips(
                 groups = groups,
                 counts = counts,
                 favoritesCount = favorites.size,
@@ -123,21 +136,22 @@ fun BrowseScreen(
                     selectedGroupId = id
                     focusItemsTick++
                 },
-                query = groupQuery,
-                onQueryChange = { groupQuery = it },
-                focusRequester = groupFocus
+                query = titleQuery,
+                onQueryChange = { titleQuery = it },
+                searchHint = stringResource(R.string.search_titles),
+                edge = edge
             )
-        }
-        val gridPanel: @Composable (Modifier, Boolean) -> Unit = { modifier, showBack ->
-            Column(modifier) {
-                PanelHeader(
-                    title = groupTitle,
-                    subtitle = stringResource(R.string.count_titles, items.size),
-                    query = titleQuery,
-                    onQueryChange = { titleQuery = it },
-                    searchHint = stringResource(R.string.search_titles),
-                    onBack = if (showBack) ({ selectedGroupId = null }) else null
+            Row(Modifier.padding(start = edge, end = edge, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                Text(
+                    groupTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                 )
+                Text(
+                    stringResource(R.string.count_titles, items.size), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp)
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (items.isEmpty()) {
                     EmptyBox(
                         stringResource(
@@ -148,9 +162,9 @@ fun BrowseScreen(
                 } else {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Adaptive(minSize = if (wide) 140.dp else 110.dp),
-                        contentPadding = PaddingValues(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        columns = GridCells.Adaptive(minSize = if (wide) 140.dp else 104.dp),
+                        contentPadding = PaddingValues(start = edge, end = edge, top = 12.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
@@ -167,28 +181,7 @@ fun BrowseScreen(
                     }
                 }
             }
-        }
-
-        Column(Modifier.fillMaxSize()) {
-            ScreenTopBar(
-                title = stringResource(if (isMovies) R.string.tab_movies else R.string.tab_series),
-                onBack = {
-                    if (!wide && selectedGroupId != null) {
-                        selectedGroupId = null
-                    } else {
-                        onBack()
-                    }
-                }
-            )
-            when {
-                wide -> Row(Modifier.fillMaxSize()) {
-                    groupsPanel(Modifier.width(260.dp).fillMaxHeight())
-                    VerticalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    gridPanel(Modifier.weight(1f).fillMaxHeight(), false)
-                }
-                selectedGroupId == null -> groupsPanel(Modifier.fillMaxSize())
-                else -> gridPanel(Modifier.fillMaxSize(), true)
-            }
+            if (!wide) BottomNav(tab, onOpen)
         }
     }
 }

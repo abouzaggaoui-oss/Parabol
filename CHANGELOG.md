@@ -1,5 +1,13 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Nieuw ontwerp**, ook in de desktopversie. De zender die je het laatst keek speelt zonder geluid achter Home, met daaronder wat er nu op je favorieten is. Verder kijken is één klik.
+- **Live tv**: de zender speelt door achter de tv-gids. Groepen staan als knoppen boven de gids; via de eerste knop open je de hele lijst met zoeken. Het gedeelde scherm met drie kolommen is vervallen.
+- **Vanaf het begin**: begin het lopende programma opnieuw vanaf Home, als je aanbieder terugkijken ondersteunt.
+- Home, Live tv, Films en Series staan altijd in beeld: bovenaan op tv, onderaan op de telefoon.
+- **Instellingen › Beeld op de achtergrond** zet het beeld achter de menu's uit; Live tv toont dan een rustige lijst met Nu, Straks en Daarna. Er speelt ook niets vanzelf via mobiel internet (Android), of als je aanbieder meldt dat alle verbindingen van je abonnement in gebruik zijn.
+
 ## Nieuw in v2.8.0
 
 - **Opnemen is verwijderd**, ook uit de desktopversie, zodat beide gelijk blijven. Daarmee vraagt Parabol ook geen toestemming meer voor meldingen en draait er niets meer op de achtergrond. Opnames die al gemaakt zijn, blijven in de map Films/Parabol staan.

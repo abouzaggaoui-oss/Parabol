@@ -91,7 +91,7 @@ function createWindow() {
     height: 800,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#0E1116',
+    backgroundColor: '#0B0C14',
     // macOS takes the icon from the app bundle; Windows uses the .ico.
     ...(isMac ? {} : { icon: path.join(__dirname, 'build', 'icon.ico') }),
     autoHideMenuBar: true,
