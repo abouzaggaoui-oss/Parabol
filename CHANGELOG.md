@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.10.0
 
 - **Verder kijken op Home**: films en series waar je middenin zit staan op een rij, met hoeveel minuten er nog over zijn. Heb je een aflevering uit, dan staat de volgende klaar. Houd een kaart lang ingedrukt om hem uit de rij te halen.
 - Afleveringen spelen nu ook door naar het volgende seizoen.

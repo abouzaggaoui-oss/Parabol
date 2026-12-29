@@ -17,7 +17,8 @@
 ## Functies
 
 - Live tv met groepen en tv-gids, films en series
-- Terugkijken (als je aanbieder het ondersteunt) en verder kijken
+- Terugkijken (als je aanbieder het ondersteunt) en verder kijken waar je was
+- Zoeken in alles, ook met je stem (Android en Google TV)
 - Favorieten, meerdere accounts (Xtream of M3U met XMLTV-gids), groepen kiezen per land
 - Audio- en ondertitelsporen kiezen, eigen .srt-bestanden
 - Bediening met afstandsbediening, toetsenbord en touch; Nederlands en Engels

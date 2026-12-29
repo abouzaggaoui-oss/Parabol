@@ -17,6 +17,7 @@ Functies
 • Live tv met groepen, zoeken en een tijdlijn van de tv-gids
 • Blijf kijken terwijl je door de zenders bladert
 • Films en series met seizoenen en afleveringen, en verder kijken waar je was
+• Zoeken in alle zenders, films en series, ook met je stem
 • Favorieten
 • Groepen kiezen per land of per groep
 • Terugkijken, als je aanbieder dat ondersteunt
@@ -39,6 +40,7 @@ Features
 • Live TV with groups, search and a TV guide timeline
 • Keep watching while you browse channels
 • Movies and series with seasons and episodes, resume where you left off
+• Search all channels, movies and series, also by voice
 • Favorites
 • Choose groups per country or per group
 • Catch-up, if your provider supports it

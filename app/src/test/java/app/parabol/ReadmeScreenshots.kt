@@ -388,7 +388,11 @@ class ReadmeScreenshots {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun phoneHome() = shoot("phone-home") { HomeScreen(demoViewModel()) {} }
+    fun phoneHome() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("phone-home") { HomeScreen(vm) {} }
+    }
 
     @Test
     @Config(qualifiers = PHONE)
@@ -411,7 +415,11 @@ class ReadmeScreenshots {
 
     @Test
     @Config(qualifiers = TV)
-    fun tvHome() = shoot("tv-home") { HomeScreen(demoViewModel()) {} }
+    fun tvHome() {
+        val vm = demoViewModel()
+        Demo.apply(vm, watching = Demo.watching)
+        shoot("tv-home") { HomeScreen(vm) {} }
+    }
 
     @Test
     @Config(qualifiers = TV)
