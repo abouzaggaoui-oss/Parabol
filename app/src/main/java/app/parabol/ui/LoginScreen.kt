@@ -1,28 +1,54 @@
 package app.parabol.ui
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.parabol.MainViewModel
 import app.parabol.R
-import app.parabol.SignalAmber
+import app.parabol.isTelevision
+
+@Composable
+fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val tv = remember { isTelevision(context) }
+    val type = MaterialTheme.typography
+    // A form filled with the remote does not need touch-sized fields: smaller text and a narrow column.
+    MaterialTheme(typography = if (tv) type.copy(bodyLarge = type.bodyMedium) else type) {
+        LoginForm(vm, tv, onLoggedIn, onBack)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)? = null) {
+private fun LoginForm(vm: MainViewModel, tv: Boolean, onLoggedIn: () -> Unit, onBack: (() -> Unit)?) {
+    // widthIn has to come before fillMaxWidth, otherwise the maximum is ignored.
+    val column = Modifier.widthIn(max = if (tv) 360.dp else 480.dp).fillMaxWidth()
+    val field = Modifier.tvTextField().then(column)
+    val gap = if (tv) 6.dp else 12.dp
+    val colors = OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant
+    )
     var name by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -47,19 +73,18 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "Parabol",
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
-            color = SignalAmber
-        )
-        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
+            Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(if (tv) 40.dp else 56.dp))
+            Spacer(Modifier.width(if (tv) 10.dp else 14.dp))
+            Image(painterResource(R.drawable.ic_wordmark), contentDescription = "Parabol", modifier = Modifier.height(if (tv) 21.dp else 30.dp))
+        }
+        Spacer(Modifier.height(gap))
         Text(
             text = stringResource(R.string.login_title),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(if (tv) 18.dp else 32.dp))
 
         OutlinedTextField(
             value = name,
@@ -69,15 +94,14 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = nextFieldActions(),
-            modifier = Modifier
-                .tvTextField()
-                .fillMaxWidth()
-                .widthIn(max = 480.dp)
+            colors = colors,
+            shape = RoundedCornerShape(10.dp),
+            modifier = field
         )
-        Spacer(Modifier.height(12.dp))
-        AccountKindChoice(kind) { kind = it; showFillWarning = false }
+        Spacer(Modifier.height(gap + 8.dp)) // text fields keep 8 dp free above their border for the label
+        AccountKindChoice(kind, column, if (tv) 8.dp else 12.dp) { kind = it; showFillWarning = false }
         if (kind == "m3u") {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
             OutlinedTextField(
                 value = playlist,
                 onValueChange = { playlist = it },
@@ -86,9 +110,11 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 keyboardActions = nextFieldActions(),
-                modifier = Modifier.tvTextField().fillMaxWidth().widthIn(max = 480.dp)
+                colors = colors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = field
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
             OutlinedTextField(
                 value = guide,
                 onValueChange = { guide = it },
@@ -97,10 +123,12 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 keyboardActions = nextFieldActions(),
-                modifier = Modifier.tvTextField().fillMaxWidth().widthIn(max = 480.dp)
+                colors = colors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = field
             )
         } else {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
             OutlinedTextField(
                 value = server,
                 onValueChange = { server = it },
@@ -108,12 +136,11 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 keyboardActions = nextFieldActions(),
-                modifier = Modifier
-                    .tvTextField()
-                    .fillMaxWidth()
-                    .widthIn(max = 480.dp)
+                colors = colors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = field
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
@@ -121,12 +148,11 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = nextFieldActions(),
-                modifier = Modifier
-                    .tvTextField()
-                    .fillMaxWidth()
-                    .widthIn(max = 480.dp)
+                colors = colors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = field
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -135,14 +161,13 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = nextFieldActions(),
-                modifier = Modifier
-                    .tvTextField()
-                    .fillMaxWidth()
-                    .widthIn(max = 480.dp)
+                colors = colors,
+                shape = RoundedCornerShape(10.dp),
+                modifier = field
             )
 
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(if (tv) 16.dp else 24.dp))
 
         Button(
             onClick = {
@@ -165,10 +190,7 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                 }
             },
             enabled = !vm.loading,
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 480.dp)
-                .height(52.dp)
+            modifier = column.height(if (tv) 42.dp else 52.dp)
         ) {
             if (vm.loading) {
                 CircularProgressIndicator(
@@ -177,7 +199,7 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(stringResource(R.string.login_button), fontSize = 16.sp)
+                Text(stringResource(R.string.login_button), fontSize = if (tv) 14.sp else 16.sp)
             }
         }
 
@@ -197,17 +219,22 @@ fun LoginScreen(vm: MainViewModel, onLoggedIn: () -> Unit, onBack: (() -> Unit)?
         }
         if (onBack != null) {
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.recording_cancel_confirm)) }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
 
 /** "Xtream" or "M3U-link": which kind of account is being added. */
 @Composable
-fun AccountKindChoice(kind: String, onChange: (String) -> Unit) {
+fun AccountKindChoice(
+    kind: String,
+    modifier: Modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+    padding: Dp = 12.dp,
+    onChange: (String) -> Unit
+) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)
+        modifier = modifier
     ) {
         listOf("xtream" to R.string.account_kind_xtream, "m3u" to R.string.account_kind_m3u).forEach { (key, label) ->
             val selected = kind == key
@@ -216,16 +243,17 @@ fun AccountKindChoice(kind: String, onChange: (String) -> Unit) {
                     .weight(1f)
                     .tvClickable(cornerRadius = 22) { onChange(key) }
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                        androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+                        if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                        RoundedCornerShape(22.dp)
                     )
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = padding),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     stringResource(label),
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

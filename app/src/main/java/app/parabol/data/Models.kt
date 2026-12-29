@@ -15,7 +15,8 @@ data class UserInfo(
     val status: String? = null,
     val auth: Int? = null,
     @SerializedName("exp_date") val expDate: String? = null,
-    @SerializedName("max_connections") val maxConnections: String? = null
+    @SerializedName("max_connections") val maxConnections: String? = null,
+    @SerializedName("active_cons") val activeConnections: String? = null
 )
 
 data class ServerInfo(

@@ -1,6 +1,14 @@
-# Parabol voor macOS en Windows (desktop)
+# Parabol voor Windows (desktop)
 
 De desktopversie van Parabol, gebouwd met Electron. Parabol bevat geen content: je speelt af van je eigen aanbieder (Xtream Codes API of een M3U-afspeellijst). Vanaf **v2.2.0** heeft hij dezelfde opzet en functies als de Android-app v2.2.0.
+
+## Nieuw in v2.9.0
+
+- Er komen geen nieuwe versies voor de Mac meer. Eerdere Mac-versies blijven op de releasepagina staan.
+- **Nieuw ontwerp**, gelijk aan de Android-app: de zender die je het laatst keek speelt zonder geluid achter Home, met daaronder wat er nu op je favorieten is.
+- **Live tv**: de zender speelt door achter de tv-gids, met de groepen als knoppen erboven.
+- **Nieuw logo** en oranje als accentkleur in plaats van geel.
+- **Instellingen › Beeld op de achtergrond** zet het beeld achter de menu's uit.
 
 ## Nieuw in v2.8.0
 
@@ -63,24 +71,22 @@ Hiervoor wordt [FFmpeg](https://ffmpeg.org) meegeleverd (via het pakket `ffmpeg-
 
 Kant-en-klare bestanden staan bij de release **Parabol Desktop** op de [releasepagina](https://github.com/abouzaggaoui-oss/Parabol/releases):
 
-- **macOS**: `Parabol-Desktop-<versie>-macOS-AppleSilicon.dmg` (M-chip) of `…-macOS-Intel.dmg`. Openen en Parabol naar Apps slepen. De eerste keer: rechtsklik op Parabol › **Open** (of Systeeminstellingen › Privacy en beveiliging › **Toch openen**), omdat de app niet bij Apple is geregistreerd.
-- **Windows**: `…-Windows-Setup.exe` (installer) of `…-Windows-Portable.exe` (zonder installatie). SmartScreen kan de eerste keer waarschuwen: **Meer info › Toch uitvoeren**.
+- **Windows**: `Parabol-Desktop-<versie>-Windows-Setup.exe` (installer) of `…-Windows-Portable.exe` (zonder installatie). SmartScreen kan de eerste keer waarschuwen: **Meer info › Toch uitvoeren**.
 
-De bestanden worden automatisch gebouwd door de workflow *Desktop (macOS + Windows)* zodra er in deze map iets verandert en het versienummer in `package.json` nieuw is.
+De bestanden worden alleen op verzoek gebouwd: start op GitHub de workflow *Desktop (Windows)* via Actions › Run workflow. Is er al een release met het versienummer uit `package.json`, dan wordt er niets gemaakt.
 
-## Wat erin zit (v2.2.0)
+## Wat erin zit
 
-- **Home** met drie tegels: Live tv, Films en Series; instellingen en je account rechtsboven.
-- **Live tv**: groepen links (zoeken, Favorieten bovenaan), zenders met een **tijdlijn van de tv-gids**, en een gedeeld scherm met de zender die speelt, het programma en wat er hierna komt.
-  - Een zender kiezen opent hem **volledig scherm**. **Esc** gaat terug naar het gedeelde scherm, nog een keer Esc stopt het kijken, nog een keer gaat naar Home.
+- **Home**: de zender die je het laatst keek speelt zonder geluid op de achtergrond, met daaronder wat er nu op je favorieten is. Bovenaan Home, Live tv, Films en Series; instellingen en je account rechtsboven. Het beeld op de achtergrond kan uit bij Instellingen.
+- **Live tv**: groepen als knoppen (de eerste knop opent de hele lijst met zoeken) en zenders met een **tijdlijn van de tv-gids**; de zender speelt door op de achtergrond.
+  - Een zender kiezen opent hem **volledig scherm**. **Esc** gaat terug naar de gids, nog een keer Esc gaat naar Home.
   - Volledig scherm: **↑ ↓** of Page Up/Down = zappen, **Enter** of klikken = 3 seconden de zender en het programma.
   - Favoriet maken: **rechtsklik** op een zender of poster, of de ster.
   - Speelt een zender niet als HLS, dan probeert Parabol automatisch MPEG-TS.
-- **Films en Series**: groepen links, posters rechts met zoeken; series met seizoenen en afleveringen. Films en afleveringen gaan **verder waar je was gebleven**.
+- **Films en Series**: groepen als knoppen, posters eronder, met zoeken; series met seizoenen en afleveringen. Films en afleveringen gaan **verder waar je was gebleven**.
 - **Speler** voor films, series en terugkijken: afspeelbalk, ondertiteling laden (.srt/.vtt) of zoeken via OpenSubtitles, audiospoor kiezen, vorige/volgende aflevering.
 - **Tv-gids** per zender met **terugkijken** bij zenders die dat ondersteunen.
 - **Instellingen**: meerdere accounts, OpenSubtitles-key en **Groepen beheren**: per land in één keer aan of uit, of per groep.
-- Op de Mac de gewone menubalk (Cmd+Q, kopiëren/plakken, volledig scherm).
 
 Je eerdere accounts, favorieten en verborgen groepen blijven bewaard.
 
@@ -92,5 +98,4 @@ Vereist: Node.js.
 npm install
 npm start            # direct starten, zonder te bouwen
 npm run dist:win     # Windows
-npm run dist:mac     # macOS (alleen op een Mac)
 ```

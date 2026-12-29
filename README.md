@@ -4,13 +4,13 @@
 
 <h1 align="center">Parabol</h1>
 
-<p align="center">Mediaspeler voor Android, Google TV, Windows en macOS. Speelt live tv, films en series af van je eigen aanbieder.</p>
+<p align="center">Mediaspeler voor Android, Google TV en Windows. Speelt live tv, films en series af van je eigen aanbieder.</p>
 
 > Parabol bevat geen zenders, films, series of afspeellijsten en is niet verbonden aan een aanbieder of omroep. Je hebt een eigen, geldig abonnement nodig.
 
 | Tv | Telefoon |
 |:---:|:---:|
-| <img src="docs/screenshots/tv-live-guide.png" width="480" alt="Live tv met tv-gids op de tv"> | <img src="docs/screenshots/phone-home.png" width="200" alt="Home op de telefoon"> |
+| <img src="docs/screenshots/tv-home.png" width="480" alt="Home op de tv"><br><img src="docs/screenshots/tv-live-guide.png" width="480" alt="Live tv met tv-gids op de tv"> | <img src="docs/screenshots/phone-home.png" width="200" alt="Home op de telefoon"> |
 
 <sub>Alle zenders, titels en afbeeldingen in de schermafbeeldingen zijn verzonnen.</sub>
 
@@ -27,8 +27,7 @@
 Op de [releasepagina](https://github.com/abouzaggaoui-oss/Parabol/releases):
 
 - **Android en Google TV:** `Parabol-v<versie>.apk`
-- **macOS:** `Parabol-Desktop-<versie>-macOS-AppleSilicon.dmg` of `…-Intel.dmg`. De eerste keer: rechtsklik › **Open**.
-- **Windows:** `…-Windows-Setup.exe` of `…-Windows-Portable.exe`
+- **Windows:** `Parabol-Desktop-<versie>-Windows-Setup.exe` of `…-Windows-Portable.exe`. Verschijnt niet bij elke Android-versie.
 
 ## Proberen zonder abonnement
 
@@ -38,4 +37,4 @@ Log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo`. Je zie
 
 [Wijzigingen](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Desktopversie](desktop/README.md)
 
-Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop).
+Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop). Lettertype: [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License).

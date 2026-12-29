@@ -1,9 +1,9 @@
-/* Parabol Desktop — Movies and Series: groups on the left, posters with search on the right
- * (same layout as Live TV), plus the series page with seasons and episodes. */
+/* Parabol Desktop — Movies and Series: the groups as chips with a poster grid underneath,
+ * plus the series page with seasons and episodes. */
 
 const BrowseState = {
-  movies: { groupId: null, groupQuery: '', titleQuery: '' },
-  series: { groupId: null, groupQuery: '', titleQuery: '' },
+  movies: { groupId: null, titleQuery: '' },
+  series: { groupId: null, titleQuery: '' },
 };
 
 /** Resume key for a movie/episode URL without the account password: "movie/123.mkv". */
@@ -22,7 +22,6 @@ function browseScreen(kind) {
   const st = BrowseState[kind];
   const el = h('div.screen');
   let gridEl = null;
-  let groupsEl = null;
   let items = [];
   let rendered = 0;
   let sentinelObserver = null;
@@ -61,34 +60,25 @@ function browseScreen(kind) {
       : ((categoriesOf(type).find((c) => String(c.category_id) === String(st.groupId)) || {}).category_name || 'Kies een groep');
 
     el.innerHTML = '';
-    el.appendChild(topBar(isMovies ? 'Films' : 'Series', () => Router.back()));
-    const split = h('div.split');
-    groupsEl = groupsPanel({
-      type, selectedId: st.groupId, query: st.groupQuery,
-      onQuery: (qq) => { st.groupQuery = qq; },
-      onSelect: (id) => { st.groupId = id; st.titleQuery = ''; render(); const f = gridEl.querySelector('.poster'); if (f) f.focus(); },
-      favoritesCount: favorites.length, counts, width: 260,
-    });
-    split.appendChild(groupsEl);
-
-    const right = h('div.panel.grow');
-    const subtitle = () => `${items.length} titels`;
-    right.appendChild(panelHeader({
-      title, subtitle: subtitle(), query: st.titleQuery, placeholder: 'Zoek titels…',
+    el.appendChild(topNav(kind));
+    const subtitle = h('span.muted');
+    el.appendChild(groupChips({
+      type, selectedId: st.groupId, favoritesCount: favorites.length, counts,
+      query: st.titleQuery, placeholder: 'Zoek titels…',
       onQuery: (qq) => {
         st.titleQuery = qq;
         const lq = qq.toLowerCase();
         items = lq ? groupItems.filter((it) => String(it.name).toLowerCase().includes(lq)) : groupItems;
-        right.querySelector('.subtitle').textContent = subtitle();
+        subtitle.textContent = `${items.length} titels`;
         renderGrid();
       },
+      onSelect: (id) => { st.groupId = id; st.titleQuery = ''; render(); const f = gridEl.querySelector('.poster'); if (f) f.focus(); },
     }));
+    subtitle.textContent = `${items.length} titels`;
+    el.appendChild(h('div.group-title', null, h('h1.ellipsis', { text: title }), subtitle));
     gridEl = h('div.grid');
-    right.appendChild(gridEl);
-    split.appendChild(right);
-    el.appendChild(split);
+    el.appendChild(gridEl);
     renderGrid();
-    requestAnimationFrame(() => groupsEl.scrollToSelected());
   }
 
   function renderGrid() {
@@ -143,15 +133,8 @@ function browseScreen(kind) {
 
   return {
     el,
-    onKey: (e) => {
-      if (isTyping(e)) return false;
-      if (arrowNavigate(e, '.menu-row')) return true;
-      if (e.key === 'ArrowRight' && document.activeElement && document.activeElement.matches('.menu-row')) {
-        const f = gridEl.querySelector('.poster'); if (f) f.focus(); return true;
-      }
-      return false;
-    },
-    afterMount: () => groupsEl.focusSelected(),
+    onKey: (e) => zoneNavigate(e, ['.topnav button', '.chips button', '.poster']),
+    afterMount: () => { const f = gridEl.querySelector('.poster') || el.querySelector('.nav-tab.selected'); if (f) f.focus(); },
     destroy: () => { off(); if (sentinelObserver) sentinelObserver.disconnect(); },
   };
 }

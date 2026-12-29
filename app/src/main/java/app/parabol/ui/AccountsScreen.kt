@@ -15,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -27,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.parabol.Accent
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
@@ -52,7 +52,7 @@ fun AccountsScreen(vm: MainViewModel, onOpen: (String) -> Unit, onAdd: () -> Uni
             .background(NightBg)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(Color(0xFFF5B841).copy(alpha = 0.10f), Color.Transparent),
+                    colors = listOf(Accent.copy(alpha = 0.10f), Color.Transparent),
                     center = Offset(0f, 0f),
                     radius = 900f
                 )
@@ -69,12 +69,10 @@ fun AccountsScreen(vm: MainViewModel, onOpen: (String) -> Unit, onAdd: () -> Uni
                 Image(
                     painter = painterResource(R.drawable.ic_logo),
                     contentDescription = null,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.size(44.dp)
                 )
                 Spacer(Modifier.width(12.dp))
-                Text("Parabol", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Image(painterResource(R.drawable.ic_wordmark), contentDescription = "Parabol", modifier = Modifier.height(22.dp))
             }
             Spacer(Modifier.height(if (wide) 40.dp else 28.dp))
             Text(
@@ -181,7 +179,8 @@ private fun AddTile(onAdd: () -> Unit) {
             stringResource(R.string.account_add_tile),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            textAlign = TextAlign.Center,
+            maxLines = 2
         )
     }
 }

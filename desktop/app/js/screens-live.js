@@ -1,82 +1,28 @@
-/* Parabol Desktop — Live TV (same layout as the Android app):
- * groups on the left, channels with a TV-guide timeline, and the playing channel in a
- * preview on the right (split view). Picking a channel opens it full screen; Esc goes back
- * to the split view, again stops playback, again goes to Home. */
-
-const FAVORITES_GROUP = '__favorites__';
-
-/** Left-hand groups menu shared by Live TV, Movies and Series. */
-function groupsPanel({ type, selectedId, query, onQuery, onSelect, favoritesCount, counts, width }) {
-  const panel = h('div.panel', { style: { width: width + 'px', flex: 'none' } });
-  const list = h('div.list');
-
-  function rows() {
-    list.innerHTML = '';
-    const groups = visibleGroups(type, query);
-    list.appendChild(h('button.menu-row' + (selectedId === FAVORITES_GROUP ? '.selected' : ''), {
-      'data-group': FAVORITES_GROUP, onclick: () => onSelect(FAVORITES_GROUP),
-    }, icon('star'), h('span.grow.ellipsis', { text: 'Favorieten' }), h('span.count', { text: String(favoritesCount) })));
-    groups.forEach((g) => {
-      list.appendChild(h('button.menu-row' + (String(g.category_id) === String(selectedId) ? '.selected' : ''), {
-        'data-group': g.category_id, onclick: () => onSelect(g.category_id), title: g.category_name,
-      }, h('span.grow.ellipsis', { text: g.category_name }), h('span.count', { text: String(counts.get(String(g.category_id)) || 0) })));
-    });
-    if (!groups.length && query) list.appendChild(h('div.empty', { text: 'Geen groepen gevonden.' }));
-  }
-
-  panel.appendChild(panelHeader({
-    title: 'Groepen', query, placeholder: 'Zoek groepen…',
-    onQuery: (q) => { query = q; onQuery(q); rows(); },
-  }));
-  panel.appendChild(list);
-  rows();
-  panel.scrollToSelected = () => {
-    const sel = list.querySelector('.menu-row.selected');
-    if (sel) sel.scrollIntoView({ block: 'nearest' });
-  };
-  panel.focusSelected = () => {
-    const sel = list.querySelector('.menu-row.selected') || list.querySelector('.menu-row');
-    if (sel) sel.focus();
-  };
-  return panel;
-}
-
-/** Arrow up/down moves focus between rows of the same kind (e.g. channels). */
-function arrowNavigate(e, selector) {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return false;
-  const active = document.activeElement;
-  if (!active || !active.matches(selector)) return false;
-  const all = Array.from(document.querySelectorAll(selector));
-  const i = all.indexOf(active);
-  const next = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
-  if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
-  return true;
-}
+/* Parabol Desktop — Live TV (same as the Android app): the channel keeps playing behind the
+ * guide, with the groups as chips. Picking a channel opens it full screen; Esc goes back to
+ * the guide, and again to Home. */
 
 const LiveState = {
   groupId: null,
-  groupQuery: '',
   channelQuery: '',
   session: null, // { channels, index, groupId }
   keepSession: false,
+  openFullscreen: false, // the session was picked on Home: open it full screen
 };
 
 SCREENS.live = () => {
-  const el = h('div.screen');
+  const el = h('div.screen.over-video.strong');
+  const windowLength = 3 * 3600;
   let now = nowSeconds();
   let rowById = new Map();
-  let timelineMode = false;
-  let windowLength = 7200;
   let renderedCount = 0;
   let channels = [];
-  let channelsPanelEl = null;
   let listEl = null;
   let rulerEl = null;
-  let previewEl = null;
-  let groupsEl = null;
+  let headEl = null;
+  let pointedId = null; // the channel that has (or last had) the focus: shown large above the guide
   let rowObserver = null;
   let sentinelObserver = null;
-  let resizeObserver = null;
 
   if (LiveState.groupId === null) LiveState.groupId = M.lastLiveGroupId;
 
@@ -100,27 +46,17 @@ SCREENS.live = () => {
     return q ? list.filter((s) => String(s.name).toLowerCase().includes(q)) : list;
   }
 
-  function groupTitle() {
-    if (LiveState.groupId === FAVORITES_GROUP) return 'Favorieten';
-    const g = M.liveCategories.find((c) => String(c.category_id) === String(LiveState.groupId));
-    return g ? g.category_name : 'Kies een groep';
-  }
-
   // ---------- Playback ----------
 
-  function play(list, index, fullscreen = true) {
+  function play(list, index, silent = false) {
     if (!list.length) return;
-    const i = ((index % list.length) + list.length) % list.length;
-    LiveState.session = { channels: list, index: i, groupId: LiveState.groupId };
-    LivePlayer.play(list[i]);
-    loadShortEpg(list[i].stream_id);
-    if (fullscreen) {
-      render(); // split layout behind the full-screen video
-      LivePlayer.enterFullscreen();
-    } else {
-      render();
-      LivePlayer.setMode('split');
-    }
+    LiveState.session = { channels: list, index, groupId: LiveState.groupId };
+    LivePlayer.play(list[index], silent);
+    loadShortEpg(list[index].stream_id);
+    if (!silent) Store.setLastChannel(LiveState.groupId, list[index].stream_id);
+    markPlayingRow();
+    renderHead();
+    if (silent) LivePlayer.setMode('behind'); else LivePlayer.enterFullscreen();
   }
 
   function zap(delta) {
@@ -130,25 +66,21 @@ SCREENS.live = () => {
     s.index = i;
     LivePlayer.play(s.channels[i]);
     loadShortEpg(s.channels[i].stream_id);
+    Store.setLastChannel(s.groupId, s.channels[i].stream_id);
     LivePlayer.showBanner();
-    renderPreview();
+    renderHead();
     markPlayingRow();
   }
 
-  function stop() {
-    LiveState.session = null;
-    LivePlayer.stop();
-    render();
-  }
-
   function openGuide(channel) {
-    LiveState.keepSession = true;
+    LiveState.keepSession = !!LiveState.session && !LivePlayer.silent;
     Router.go('guide', { channel });
   }
 
   LivePlayer.onExitFullscreen = () => {
     const p = playing();
     if (!p) return;
+    if (!Store.homeVideo) { LiveState.session = null; LivePlayer.stop(); renderHead(); markPlayingRow(); }
     const row = rowById.get(p.stream_id);
     if (row) { row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); }
   };
@@ -188,77 +120,37 @@ SCREENS.live = () => {
     }
     M.lastLiveGroupId = LiveState.groupId;
     channels = currentChannels(byGroup);
-    const p = playing();
-
     el.innerHTML = '';
-    el.appendChild(topBar('Live tv', () => Router.back(), clockEl()));
-
-    const split = h('div.split');
-    groupsEl = groupsPanel({
+    el.appendChild(topNav('live'));
+    headEl = h('div.guide-head');
+    el.appendChild(headEl);
+    el.appendChild(groupChips({
       type: 'live',
       selectedId: LiveState.groupId,
-      query: LiveState.groupQuery,
-      onQuery: (q) => { LiveState.groupQuery = q; },
-      onSelect: (id) => {
-        LiveState.groupId = id;
-        LiveState.channelQuery = '';
-        render();
-        const first = listEl && listEl.querySelector('.ch-row');
-        if (first) first.focus();
-      },
       favoritesCount: favCount,
       counts,
-      width: p ? 220 : 260,
-    });
-    split.appendChild(groupsEl);
-
-    channelsPanelEl = h('div.panel.grow');
-    split.appendChild(channelsPanelEl);
-    renderChannelsPanel();
-
-    if (p) {
-      previewEl = h('div.panel.preview', { style: { width: 'clamp(300px, 36vw, 460px)', flex: 'none' } });
-      split.appendChild(previewEl);
-      renderPreview();
-    } else {
-      previewEl = null;
-      LivePlayer.setSlot(null);
-    }
-    el.appendChild(split);
-    requestAnimationFrame(() => groupsEl.scrollToSelected());
-  }
-
-  function renderChannelsPanel() {
-    const panel = channelsPanelEl;
-    panel.innerHTML = '';
-    if (resizeObserver) resizeObserver.disconnect();
-    panel.appendChild(panelHeader({
-      title: groupTitle(),
-      subtitle: `${channels.length} zenders`,
       query: LiveState.channelQuery,
       placeholder: 'Zoek zenders…',
       onQuery: (q) => {
         LiveState.channelQuery = q;
         channels = currentChannels(channelsByGroup());
-        panel.querySelector('.subtitle').textContent = `${channels.length} zenders`;
         renderList();
+      },
+      onSelect: (id) => {
+        LiveState.groupId = id;
+        LiveState.channelQuery = '';
+        pointedId = null;
+        render();
+        const first = listEl.querySelector('.ch-row');
+        if (first) first.focus();
       },
     }));
     rulerEl = h('div.ruler');
-    listEl = h('div.list');
-    panel.appendChild(rulerEl);
-    panel.appendChild(listEl);
-    resizeObserver = new ResizeObserver(() => {
-      const w = panel.clientWidth;
-      const tl = w >= 560;
-      const len = w - 250 > 900 ? 3 * 3600 : 2 * 3600;
-      if (tl !== timelineMode || len !== windowLength || !listEl.childElementCount) {
-        timelineMode = tl;
-        windowLength = len;
-        renderList();
-      }
-    });
-    resizeObserver.observe(panel);
+    listEl = h('div.list.guide-list');
+    el.appendChild(rulerEl);
+    el.appendChild(listEl);
+    renderList();
+    renderHead();
   }
 
   function renderList() {
@@ -268,8 +160,8 @@ SCREENS.live = () => {
     rowById = new Map();
     if (rowObserver) rowObserver.disconnect();
     if (sentinelObserver) sentinelObserver.disconnect();
-    rulerEl.classList.toggle('hidden', !timelineMode || !channels.length);
-    if (timelineMode) renderRuler();
+    rulerEl.classList.toggle('hidden', !channels.length);
+    renderRuler();
 
     if (!channels.length) {
       listEl.appendChild(h('div.empty', {
@@ -309,7 +201,11 @@ SCREENS.live = () => {
 
   function renderRuler() {
     rulerEl.innerHTML = '';
-    const inner = h('div', { style: { position: 'absolute', left: '254px', right: '4px', top: 0, bottom: 0 } });
+    if (!Store.homeVideo) {
+      rulerEl.appendChild(h('div.columns', null, ['Nu', 'Straks', 'Daarna'].map((t) => h('div', { text: t }))));
+      return;
+    }
+    const inner = h('div.ruler-inner');
     const ws = windowStart();
     for (let t = ws; t < ws + windowLength; t += 1800) {
       inner.appendChild(h('div.t', { style: { left: ((t - ws) / windowLength * 100) + '%' }, text: formatTime(t) }));
@@ -323,14 +219,11 @@ SCREENS.live = () => {
     const isPlaying = p && p.stream_id === ch.stream_id;
     const fav = isFavorite('live:' + ch.stream_id);
     const number = ch.num || index + 1;
-    const row = h('button.ch-row' + (timelineMode ? '.timeline' : '.compact') + (isPlaying ? '.playing' : ''), {
+    const row = h('button.ch-row' + (isPlaying ? '.playing' : ''), {
       'data-id': ch.stream_id,
       title: ch.name,
-      onclick: () => {
-        const cur = playing();
-        if (cur && cur.stream_id === ch.stream_id) LivePlayer.enterFullscreen();
-        else play(channels, index);
-      },
+      onclick: () => play(channels, index),
+      onfocus: () => { pointedId = ch.stream_id; renderHead(); },
       oncontextmenu: (e) => {
         e.preventDefault();
         toggleFavorite('live:' + ch.stream_id);
@@ -338,29 +231,23 @@ SCREENS.live = () => {
       },
     });
 
-    if (timelineMode) {
-      row.appendChild(h('div.ch-ident', { style: { width: '250px' } },
-        h('div.ch-num', { text: String(number) }),
-        channelLogo(ch, 40),
-        h('div.ch-name.grow', { text: ch.name }),
-        fav ? icon('star') : null));
-      row.lastChild.querySelectorAll('svg').forEach((s) => s.classList.add('fav-star'));
-      row.appendChild(buildStrip(ch));
-    } else {
-      const epg = nowAndNext(ch.stream_id, now);
-      const c = epg.current;
-      const nx = epg.next[0];
-      row.appendChild(h('div.ch-num', { text: String(number) }));
-      row.appendChild(channelLogo(ch, 40));
-      row.appendChild(h('div.meta', null,
-        h('div.ch-name.ellipsis', { text: ch.name }),
-        c ? [h('div.now.ellipsis', { text: decodeB64(c.title) }), progressBar(startSec(c), stopSec(c), now)] : null,
-        nx ? h('div.next.ellipsis', { text: `${formatTime(startSec(nx))}  ${decodeB64(nx.title)}` }) : null));
-      if (fav) { const s = icon('star'); s.classList.add('fav-star'); s.style.marginLeft = '8px'; row.appendChild(s); }
-    }
+    row.appendChild(h('div.ch-ident', null,
+      h('div.ch-num', { text: String(number) }),
+      channelLogo(ch, 40),
+      h('div.ch-name.grow', { text: ch.name }),
+      fav ? h('span.fav-star', null, icon('star')) : null));
+    row.appendChild(Store.homeVideo ? buildStrip(ch) : buildNowNext(ch));
     rowById.set(ch.stream_id, row);
     if (rowObserver) rowObserver.observe(row);
     return row;
+  }
+
+  /** Without video in the background: now, next and later as calm columns. */
+  function buildNowNext(ch) {
+    const epg = nowAndNext(ch.stream_id, now);
+    return h('div.columns', null, [epg.current, epg.next[0], epg.next[1]].map((x, i) => h('div' + (i === 0 && x ? '.now' : ''), null,
+      h('div.ttl.ellipsis', { text: x ? decodeB64(x.title) : i === 0 && epg.loaded ? 'Geen tv-gids' : '' }),
+      x ? h('div.at', { text: formatTime(startSec(x)) }) : null)));
   }
 
   /** The coming programmes of one channel as blocks on the shared time window. */
@@ -379,8 +266,11 @@ SCREENS.live = () => {
       const isNow = startSec(x) <= now && stopSec(x) > now;
       const left = (s - ws) / windowLength * 100;
       const width = (e - s) / windowLength * 100;
+      // Start the title after the line that marks "now", unless that leaves no room for it.
+      const nowAt = (now - ws) / windowLength * 100;
+      const pad = isNow && left + width - nowAt > 6.5 ? `calc((100cqw * ${(nowAt - left) / 100}) + 12px)` : '12px';
       strip.appendChild(h('div.prog' + (isNow ? '.now' : ''), {
-        style: { left: left + '%', width: `calc(${width}% - 3px)` },
+        style: { left: left + '%', width: `calc(${width}% - 4px)`, paddingLeft: pad },
         title: `${formatTime(startSec(x))} – ${formatTime(stopSec(x))}  ${decodeB64(x.title)}`,
       }, h('span', { text: decodeB64(x.title) })));
     });
@@ -407,62 +297,43 @@ SCREENS.live = () => {
     });
   }
 
-  function renderPreview() {
-    if (!previewEl) return;
-    const ch = playing();
+  /** The programme on the channel that has the focus, with the actions for that channel. */
+  function renderHead() {
+    if (!headEl) return;
+    const focused = Array.from(headEl.querySelectorAll('button')).indexOf(document.activeElement);
+    const ch = channels.find((c) => c.stream_id === pointedId) || playing() || channels[0];
+    headEl.innerHTML = '';
     if (!ch) return;
-    previewEl.innerHTML = '';
-    const slot = h('div.video-slot');
-    const epg = nowAndNext(ch.stream_id, nowSeconds());
-    const c = epg.current;
-    const fav = isFavorite('live:' + ch.stream_id);
-    previewEl.appendChild(slot);
-    previewEl.appendChild(h('div.row.gap-12', { style: { marginTop: '14px' } },
-      channelLogo(ch, 36), h('div.ellipsis', { style: { fontSize: '17px', fontWeight: 600 }, text: ch.name })));
-    if (c) {
-      previewEl.appendChild(h('div.label-now', { text: `NU  ·  ${formatTime(startSec(c))} – ${formatTime(stopSec(c))}` }));
-      previewEl.appendChild(h('div.prog-title', { text: decodeB64(c.title) }));
-      previewEl.appendChild(h('div', { style: { marginTop: '6px' } }, progressBar(startSec(c), stopSec(c), nowSeconds())));
-      const d = decodeB64(c.description);
-      if (d) previewEl.appendChild(h('div.desc', { text: d }));
-    } else {
-      previewEl.appendChild(h('div.muted', { style: { marginTop: '10px' }, text: epg.loaded ? 'Geen tv-gids beschikbaar' : 'Tv-gids laden…' }));
-    }
-    previewEl.appendChild(h('div.row.gap-8', { style: { marginTop: '14px' } },
-      h('button.btn', { onclick: () => LivePlayer.enterFullscreen() }, icon('fullscreen'), 'Volledig scherm'),
-      h('button.btn.btn-outline', {
-        title: fav ? 'Uit favorieten' : 'Aan favorieten toevoegen',
-        onclick: () => toggleFavorite('live:' + ch.stream_id),
-      }, icon(fav ? 'star' : 'starOutline')),
-      h('button.btn.btn-outline', { title: 'Tv-gids', onclick: () => openGuide(ch) }, icon('guide'))));
-    if (fav) previewEl.querySelectorAll('.btn-outline svg')[0].style.color = 'var(--amber)';
-    if (epg.next.length) {
-      const up = h('div.upnext', null, h('div.muted', { style: { fontWeight: 600, fontSize: '13px', marginBottom: '4px' }, text: 'Hierna' }));
-      epg.next.slice(0, 5).forEach((x) => up.appendChild(h('div.item', null,
-        h('span.time', { text: formatTime(startSec(x)) }), h('span.ellipsis', { text: decodeB64(x.title) }))));
-      previewEl.appendChild(up);
-    }
-    LivePlayer.setSlot(slot);
+    const c = nowAndNext(ch.stream_id, now).current;
+    const key = 'live:' + ch.stream_id;
+    const fav = isFavorite(key);
+    headEl.appendChild(h('div.grow', null,
+      h('div.sub.ellipsis', { text: c ? `${ch.name}  ·  ${formatTime(startSec(c))} – ${formatTime(stopSec(c))}` : 'Geen programma-informatie' }),
+      h('div.title.ellipsis', { text: c ? decodeB64(c.title) : ch.name })));
+    headEl.appendChild(h('button.pill.round', {
+      title: fav ? 'Uit favorieten' : 'Aan favorieten toevoegen', 'aria-label': 'Favoriet', onclick: () => toggleFavorite(key),
+    }, icon(fav ? 'star' : 'starOutline')));
+    headEl.appendChild(h('button.pill', { onclick: () => openGuide(ch) }, icon('guide'), 'Tv-gids'));
+    if (focused >= 0) headEl.querySelectorAll('button')[focused].focus();
   }
 
   // ---------- Updates ----------
 
   const off = onModelChange((what) => {
     if (what && what.epg !== undefined) {
-      if (timelineMode || rowById.has(what.epg)) refreshRow(what.epg);
-      const p = playing();
-      if (p && p.stream_id === what.epg) renderPreview();
+      refreshRow(what.epg);
+      renderHead();
       return;
     }
-    if (what === 'data' || what === 'groups') { render(); if (LiveState.session && LivePlayer.mode !== 'fullscreen') LivePlayer.setMode('split'); return; }
-    if (what === 'favorites') { render(); return; }
-    if (what === 'epgOffset') { renderList(); renderPreview(); }
+    if (what === 'data' || what === 'groups' || what === 'favorites') { const scroll = listEl.scrollTop; render(); listEl.scrollTop = scroll; }
+    if (what === 'epgOffset') { renderList(); renderHead(); }
   });
 
   const tick = setInterval(() => {
     now = nowSeconds();
-    if (timelineMode) renderList(); else rowById.forEach((_r, id) => refreshRow(id));
-    renderPreview();
+    renderRuler();
+    Array.from(rowById.keys()).forEach(refreshRow); // keeps the focus and the scroll position
+    renderHead();
   }, 60000);
 
   // ---------- Keys ----------
@@ -477,28 +348,24 @@ SCREENS.live = () => {
         default: return false;
       }
     }
-    if (isTyping(e)) return false;
-    if (arrowNavigate(e, '.ch-row') || arrowNavigate(e, '.menu-row')) return true;
-    if (e.key === 'ArrowRight' && document.activeElement && document.activeElement.matches('.menu-row')) {
-      const first = listEl && listEl.querySelector('.ch-row');
-      if (first) first.focus();
-      return true;
-    }
-    if (e.key === 'ArrowLeft' && document.activeElement && document.activeElement.matches('.ch-row')) {
-      groupsEl.focusSelected();
-      return true;
-    }
-    return false;
+    return zoneNavigate(e, ['.topnav button', '.guide-head button', '.chips button', '.ch-row']);
   }
 
   render();
-  if (LiveState.session) {
-    // Back from the full guide: continue in split view.
-    LivePlayer.resume();
-    LivePlayer.setMode('split');
-    renderPreview();
-  }
   LiveState.keepSession = false;
+  const picked = LiveState.openFullscreen;
+  LiveState.openFullscreen = false;
+  if (LiveState.session) {
+    const { channels: list, index } = LiveState.session;
+    if (picked) play(list, index);
+    else { LivePlayer.play(list[index]); LivePlayer.setMode('behind'); } // back from the full guide
+  } else if (previewAllowed()) {
+    const start = startSession();
+    if (start) {
+      play(start.channels, start.index, true);
+      LiveState.session.groupId = start.groupId;
+    }
+  }
 
   return {
     el,
@@ -506,19 +373,15 @@ SCREENS.live = () => {
     afterMount: () => {
       const p = playing();
       const target = (p && rowById.get(p.stream_id)) || (listEl && listEl.querySelector('.ch-row'));
-      if (target) target.focus({ preventScroll: !p });
-      else groupsEl.focusSelected();
-      LivePlayer.position();
+      if (target) { target.scrollIntoView({ block: 'nearest' }); target.focus({ preventScroll: true }); }
     },
     onBack: () => {
       if (LivePlayer.mode === 'fullscreen') { LivePlayer.exitFullscreen(); return true; }
-      if (LiveState.session) { stop(); return true; }
       return false;
     },
     destroy: () => {
       off();
       clearInterval(tick);
-      if (resizeObserver) resizeObserver.disconnect();
       if (rowObserver) rowObserver.disconnect();
       if (sentinelObserver) sentinelObserver.disconnect();
       LivePlayer.onExitFullscreen = null;
@@ -526,10 +389,8 @@ SCREENS.live = () => {
         LivePlayer.pause();
         LivePlayer.setMode('hidden');
       } else {
-        LiveState.session = null;
-        LivePlayer.stop();
+        LiveState.session = null; // Home continues the video without sound; other screens stop it
       }
-      LivePlayer.setSlot(null);
     },
   };
 };

@@ -1,6 +1,6 @@
 /* Parabol Desktop — video playback.
- *  LivePlayer: one <video> for Live TV that sits over the preview slot (split view) or fills
- *              the window (full screen), so switching between the two never restarts the stream.
+ *  LivePlayer: one <video> for Live TV that plays behind Home and the guide or in full screen,
+ *              so switching between them never restarts the stream.
  *  VodPlayer:  full-window player for movies, episodes and catch-up (seek bar,
  *              subtitles, audio track, resume position, previous/next episode). */
 
@@ -47,9 +47,8 @@ const LivePlayer = {
   video: null,
   engine: null,
   channel: null,
-  mode: 'hidden', // hidden | split | fullscreen
-  slot: null,
-  slotObserver: null,
+  mode: 'hidden', // hidden | behind | fullscreen
+  silent: false,  // started by itself behind the menus: no sound, and no error message
   bannerTimer: null,
   uiTimer: null,
   onExitFullscreen: null, // set by the Live TV screen
@@ -63,8 +62,7 @@ const LivePlayer = {
     back.addEventListener('click', (e) => { e.stopPropagation(); this.exitFullscreen(); });
 
     this.layer.addEventListener('click', () => {
-      if (this.mode === 'split') this.enterFullscreen();
-      else if (this.mode === 'fullscreen') this.showBanner();
+      if (this.mode === 'fullscreen') this.showBanner();
     });
     this.layer.addEventListener('dblclick', () => { if (this.mode === 'fullscreen') this.exitFullscreen(); });
     this.layer.addEventListener('mousemove', () => { if (this.mode === 'fullscreen') this.showUi(); });
@@ -73,11 +71,18 @@ const LivePlayer = {
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement && this.mode === 'fullscreen') this.exitFullscreen(true);
     });
-    window.addEventListener('resize', () => this.position());
-    document.addEventListener('scroll', () => this.position(), true);
+    // Behind the menus the video only shows once there is a picture (until then: dusk colors).
+    this.video.addEventListener('playing', () => this.layer.classList.add('started'));
   },
 
-  play(channel) {
+  /** Plays a channel; one that already plays continues, only the sound changes. */
+  play(channel, silent = false) {
+    this.silent = silent;
+    this.video.muted = silent;
+    if (this.engine && this.channel && this.channel.stream_id === channel.stream_id) {
+      this.video.play().catch(() => {});
+      return;
+    }
     this.channel = channel;
     this.stopEngine();
     const start = (ext) => {
@@ -86,6 +91,7 @@ const LivePlayer = {
         onFatal: () => {
           if (this.channel !== channel) return;
           if (ext === 'm3u8') { this.stopEngine(); start('ts'); return; } // provider doesn't serve HLS for it
+          if (this.silent) { this.stop(); return; }
           toast('Deze zender kan niet worden afgespeeld.');
         },
       });
@@ -94,6 +100,7 @@ const LivePlayer = {
   },
 
   stopEngine() {
+    this.layer.classList.remove('started');
     if (this.engine) { this.engine.destroy(); this.engine = null; }
     this.video.pause();
     this.video.removeAttribute('src');
@@ -109,30 +116,12 @@ const LivePlayer = {
   pause() { this.video.pause(); },
   resume() { if (this.channel) this.video.play().catch(() => {}); },
 
-  setSlot(el) {
-    if (this.slotObserver) this.slotObserver.disconnect();
-    this.slot = el;
-    if (el) {
-      this.slotObserver = new ResizeObserver(() => this.position());
-      this.slotObserver.observe(el);
-    }
-    this.position();
-  },
-
   setMode(mode) {
     this.mode = mode;
     this.layer.classList.toggle('hidden', mode === 'hidden');
     this.layer.classList.toggle('fullscreen', mode === 'fullscreen');
+    this.layer.classList.toggle('behind', mode === 'behind');
     this.layer.classList.remove('show-banner', 'show-ui');
-    this.position();
-  },
-
-  position() {
-    if (this.mode !== 'split') return;
-    if (!this.slot || !this.slot.isConnected) { this.layer.classList.add('hidden'); return; }
-    const r = this.slot.getBoundingClientRect();
-    this.layer.classList.toggle('hidden', r.width === 0);
-    Object.assign(this.layer.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   },
 
   enterFullscreen() {
@@ -145,7 +134,7 @@ const LivePlayer = {
   exitFullscreen(fromOs) {
     if (this.mode !== 'fullscreen') return;
     if (!fromOs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    this.setMode('split');
+    this.setMode('behind');
     if (this.onExitFullscreen) this.onExitFullscreen();
   },
 

@@ -12,6 +12,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import org.junit.Assert.assertEquals
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +47,7 @@ import app.parabol.ui.BrowseType
 import app.parabol.ui.GroupsManagerScreen
 import app.parabol.ui.HomeScreen
 import app.parabol.ui.LiveTvScreen
+import app.parabol.ui.LoginScreen
 import app.parabol.ui.SettingsScreen
 import app.parabol.ui.LocalArtworkOverride
 import app.parabol.ui.LocalLiveVideoPlaceholder
@@ -63,6 +71,7 @@ import java.util.Base64
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 class ReadmeScreenshots {
 
     @get:Rule
@@ -77,7 +86,7 @@ class ReadmeScreenshots {
     internal fun shoot(name: String, dir: String = "../docs/screenshots", content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            MaterialTheme(colorScheme = ParabolColors) {
+            MaterialTheme(colorScheme = ParabolColors, typography = app.parabol.ui.ParabolTypography) {
                 Surface(modifier = Modifier.fillMaxSize(), color = NightBg) {
                     CompositionLocalProvider(
                         LocalArtworkOverride provides Demo::artwork,
@@ -105,13 +114,101 @@ class ReadmeScreenshots {
     fun tvSmallGuide() {
         val vm = demoViewModel()
         vm.lastLiveGroupId = "1"
-        shoot("live-guide", "build/tvscale") { LiveTvScreen(vm, onBack = {}, onOpenGuide = {}) }
+        shoot("live-guide", "build/tvscale") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
     @Test
     @Config(qualifiers = TV_SMALL)
     fun tvSmallSettings() = shoot("settings", "build/tvscale") {
         SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {})
+    }
+
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun tvSmallLogin() = shoot("login", "build/tvscale") { LoginScreen(demoViewModel(), onLoggedIn = {}, onBack = {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneLogin() = shoot("login-phone", "build/tvscale") { LoginScreen(demoViewModel(), onLoggedIn = {}) }
+
+    // ---- Remote control: every main action must be reachable with the D-pad ----
+
+    /** Shows a screen as with a remote (not touch) and returns what [key] presses keys with. */
+    private fun withRemote(name: String, content: @Composable () -> Unit): (Key) -> Unit {
+        shoot(name, "build/tvscale") {
+            val input = LocalInputModeManager.current
+            LaunchedEffect(Unit) { input.requestInputMode(InputMode.Keyboard) }
+            content()
+        }
+        return { key ->
+            compose.onRoot().performKeyInput { pressKey(key) }
+            compose.waitForIdle() // passes the state change on to the composition
+            repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        }
+    }
+
+    /** The login form can be walked through with the remote, from the first field to the last button. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteLogin() {
+        var cancelled = false
+        val press = withRemote("remote-login") { LoginScreen(demoViewModel(), onLoggedIn = {}, onBack = { cancelled = true }) }
+        repeat(8) { press(Key.DirectionDown) }
+        compose.onRoot().captureRoboImage("build/tvscale/remote-login-end.png")
+        press(Key.DirectionCenter)
+        assertEquals(true, cancelled)
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteHome() {
+        val vm = demoViewModel()
+        val opened = mutableListOf<String>()
+        val press = withRemote("remote-home") { HomeScreen(vm) { opened += it } }
+        press(Key.DirectionCenter) // starts on the main button
+        assertEquals(listOf("live"), opened)
+        assertEquals("Lumen 1", vm.resumeLiveSession!!.run { channels[index].name })
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        compose.onRoot().captureRoboImage("build/tvscale/remote-home-row.png")
+        press(Key.DirectionCenter)
+        assertEquals("Lumen 3", vm.resumeLiveSession!!.run { channels[index].name })
+        repeat(3) { press(Key.DirectionUp) }
+        press(Key.DirectionCenter)
+        assertEquals(3, opened.size)
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteGuide() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo" // the last channel is remembered per account
+        vm.lastLiveGroupId = "1"
+        val opened = mutableListOf<String>()
+        val press = withRemote("remote-guide") { LiveTvScreen(vm, onOpen = { opened += it }, onOpenGuide = {}) }
+        press(Key.DirectionDown)
+        compose.onRoot().captureRoboImage("build/tvscale/remote-guide-down.png")
+        press(Key.DirectionCenter) // full screen, and remembered as last channel
+        assertEquals("1" to 1001, vm.store.getLastChannel())
+        compose.onRoot().captureRoboImage("build/tvscale/remote-full.png")
+        press(Key.DirectionUp) // zap to the next channel
+        assertEquals("1" to 1002, vm.store.getLastChannel())
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage("build/tvscale/remote-guide-back.png")
+        assertEquals(emptyList<String>(), opened)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(listOf("home"), opened)
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun guideWithoutVideo() {
+        val vm = demoViewModel()
+        vm.store.homeVideo = false
+        vm.lastLiveGroupId = "1"
+        withRemote("guide-calm") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
     // ---- Phone ----
@@ -125,7 +222,7 @@ class ReadmeScreenshots {
     fun phoneLiveTv() {
         val vm = demoViewModel()
         vm.resumeLiveSession = Demo.session(groupId = "1", index = 0)
-        shoot("phone-live") { LiveTvScreen(vm, onBack = {}, onOpenGuide = {}) }
+        shoot("phone-live") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
     @Test
@@ -133,7 +230,7 @@ class ReadmeScreenshots {
     fun phoneMovies() {
         val vm = demoViewModel()
         shoot("phone-movies") {
-            BrowseScreen(vm, BrowseType.MOVIES, onBack = {}, onOpenSeries = {}, initialGroupId = "m1")
+            BrowseScreen(vm, BrowseType.MOVIES, onOpen = {}, onOpenSeries = {}, initialGroupId = "m1")
         }
     }
 
@@ -148,7 +245,7 @@ class ReadmeScreenshots {
     fun tvGuide() {
         val vm = demoViewModel()
         vm.lastLiveGroupId = "1"
-        shoot("tv-live-guide") { LiveTvScreen(vm, onBack = {}, onOpenGuide = {}) }
+        shoot("tv-live-guide") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
     @Test
@@ -156,7 +253,7 @@ class ReadmeScreenshots {
     fun tvLivePreview() {
         val vm = demoViewModel()
         vm.resumeLiveSession = Demo.session(groupId = "1", index = 2)
-        shoot("tv-live-preview") { LiveTvScreen(vm, onBack = {}, onOpenGuide = {}) }
+        shoot("tv-live-preview") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
     @Test
@@ -164,7 +261,7 @@ class ReadmeScreenshots {
     fun tvSeries() {
         val vm = demoViewModel()
         shoot("tv-series") {
-            BrowseScreen(vm, BrowseType.SERIES, onBack = {}, onOpenSeries = {}, initialGroupId = "s1")
+            BrowseScreen(vm, BrowseType.SERIES, onOpen = {}, onOpenSeries = {}, initialGroupId = "s1")
         }
     }
 
@@ -314,7 +411,7 @@ private object Demo {
     /** Three fictional accounts for the account screen. */
     fun applyAccounts(vm: MainViewModel) {
         apply(vm, profiles = listOf(
-            Profile("demo", "Thuis", "https://tv.voorbeeld.invalid", "anouar", "x"),
+            Profile("demo", "Thuis", "https://tv.voorbeeld.invalid", "familie", "x"),
             Profile("demo2", "Vakantiehuis", "https://media.voorbeeld.invalid", "zomer", "x"),
             Profile("demo3", "Sport", "https://sport.voorbeeld.invalid", "sportfan", "x")
         ))

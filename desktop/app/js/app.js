@@ -10,6 +10,8 @@ const Router = {
   mount(entry) {
     const root = document.getElementById('root');
     root.innerHTML = '';
+    // Only Home and Live TV have video behind them.
+    if (entry.name !== 'home' && entry.name !== 'live' && !LiveState.keepSession) LivePlayer.stop();
     entry.screen = SCREENS[entry.name](entry.params || {});
     root.appendChild(entry.screen.el);
     if (entry.screen.afterMount) entry.screen.afterMount();
@@ -31,6 +33,15 @@ const Router = {
     this.unmountCurrent();
     this.stack = [];
     this.go(name, params);
+  },
+
+  /** The main screens sit next to each other, all on top of Home: back always leads to Home. */
+  tab(name) {
+    if (this.current() && this.current().name === name) return;
+    this.unmountCurrent();
+    this.stack.length = this.stack.findIndex((e) => e.name === 'home') + 1;
+    if (name === 'home') this.mount(this.current());
+    else { const entry = { name }; this.stack.push(entry); this.mount(entry); }
   },
 
   back() {

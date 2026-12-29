@@ -72,17 +72,16 @@ function parseProbe(text) {
   return info;
 }
 
-function createMediaService(app, resolveRecordingPath) {
+function createMediaService(app) {
   const ffmpeg = ffmpegBinary(app);
   const token = crypto.randomBytes(16).toString('hex');
   let port = 0;
   const running = new Set();
 
-  /** "rec:<id>" -> the recording's file path; http(s) URLs pass through; anything else is refused. */
+  /** Only http(s) URLs are accepted. */
   function resolveInput(src) {
     if (typeof src !== 'string') return null;
     if (/^https?:\/\//i.test(src)) return src;
-    if (src.startsWith('rec:')) return resolveRecordingPath(src.slice(4));
     return null;
   }
 

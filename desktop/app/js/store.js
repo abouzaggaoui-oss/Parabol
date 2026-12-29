@@ -72,6 +72,7 @@ const Store = {
     this._setProfiles(this.getProfiles().filter((p) => p.id !== id));
     localStorage.removeItem('parabol_favorites_' + id);
     localStorage.removeItem('parabol_hiddenGroups_' + id);
+    localStorage.removeItem('parabol_lastChannel_' + id);
     if (this.activeProfileId === id) {
       const remaining = this.getProfiles();
       this.activeProfileId = remaining.length ? remaining[0].id : '';
@@ -141,6 +142,24 @@ const Store = {
       return existing;
     }
     return this.addProfile(name, base, username, password, kind, epgUrl);
+  },
+
+  // ---- Play the last channel (muted) behind Home and Live TV ----
+
+  get homeVideo() { return localStorage.getItem('parabol_homeVideo') !== 'off'; },
+  set homeVideo(on) { localStorage.setItem('parabol_homeVideo', on ? 'on' : 'off'); },
+
+  // ---- Last watched channel: { groupId, streamId } (scoped to the active profile) ----
+
+  getLastChannel() {
+    try {
+      return JSON.parse(localStorage.getItem('parabol_lastChannel_' + this.activeProfileId) || 'null');
+    } catch (e) {
+      return null;
+    }
+  },
+  setLastChannel(groupId, streamId) {
+    localStorage.setItem('parabol_lastChannel_' + this.activeProfileId, JSON.stringify({ groupId, streamId }));
   },
 
   // ---- Guide time correction in hours (per profile) ----

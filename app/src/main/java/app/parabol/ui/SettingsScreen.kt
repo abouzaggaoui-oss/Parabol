@@ -52,13 +52,14 @@ fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -
             },
             dismissButton = {
                 TextButton(onClick = { profilePendingRemoval = null }) {
-                    Text(stringResource(R.string.recording_cancel_confirm))
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
     }
 
     LazyColumn(
+        modifier = Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 860.dp),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -180,6 +181,32 @@ fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Last channel playing behind the menus
+        item { SectionHeader(stringResource(R.string.settings_home_video)) }
+        item {
+            var homeVideo by remember { mutableStateOf(vm.store.homeVideo) }
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvClickable(cornerRadius = 12) {
+                            homeVideo = !homeVideo
+                            vm.store.homeVideo = homeVideo
+                        }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.settings_home_video_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 16.dp)
+                    )
+                    Switch(checked = homeVideo, onCheckedChange = null)
                 }
             }
         }

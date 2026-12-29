@@ -1,332 +1,457 @@
 package app.parabol.ui
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
+import app.parabol.data.LiveSession
+import app.parabol.data.LiveStream
+import app.parabol.playSingle
+import app.parabol.player.PlayerFactory
 import java.text.DateFormat
 import java.util.Date
 
-private val LiveAccent = Color(0xFFF5B841)   // signal amber (brand)
-private val MoviesAccent = Color(0xFF9C8CFF) // soft violet
-private val SeriesAccent = Color(0xFF4FD1C5) // teal
-
 /**
- * Start screen after login: choose Live TV, Movies or Series. Settings and the
- * active account are reachable from the header. There is no bottom navigation bar.
+ * Start screen: the TV is already on. The channel watched last plays (muted) behind the menu,
+ * with what is on now on the favorite channels underneath.
  */
 @Composable
 fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
+    val context = LocalContext.current
     val nowSeconds = rememberNowSeconds()
-    val firstTile = rememberFirstItemFocus(ready = true)
+    val session = remember(vm.liveStreams, vm.favorites, vm.liveCategories, vm.hiddenGroups) { vm.startSession() }
+    val channel = session?.let { it.channels[it.index] }
+    // The row underneath: favorites, or (without favorites) the group of the channel above.
+    val row = remember(session, vm.favorites) {
+        val favorites = vm.favoriteChannels.distinctBy { it.streamId }
+        (if (favorites.isNotEmpty()) LiveSession(FAVORITES_GROUP, favorites, 0) else session)
+            ?.let { it.copy(channels = it.channels.take(MAX_ROW)) }
+    }
+    val rowTitle = if (row?.groupId == FAVORITES_GROUP) stringResource(R.string.home_now_favorites)
+        else stringResource(
+            R.string.home_now_in_group,
+            vm.liveCategories.firstOrNull { it.categoryId == row?.groupId }?.categoryName.orEmpty()
+        )
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .background(NightBg)
-            // Faint amber glow behind the logo: the one decorative touch on this screen.
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(LiveAccent.copy(alpha = 0.10f), Color.Transparent),
-                    center = Offset(0f, 0f),
-                    radius = 900f
-                )
-            )
-    ) {
+    val preview = rememberMutedPreview(vm, channel)
+    // Release the stream before something else starts one: many subscriptions allow only one.
+    val open: (String) -> Unit = { preview.stop(); onOpen(it) }
+    val watch: (LiveSession) -> Unit = {
+        vm.resumeLiveSession = it
+        vm.resumeFullscreen = true
+        open("live")
+    }
+    val watchFromRow: (Int) -> Unit = { index ->
+        val picked = row!!.channels[index]
+        // Channel up/down goes through the whole list, not only through the ones shown here.
+        val all = if (row.groupId == FAVORITES_GROUP) vm.favoriteChannels.distinctBy { it.streamId } else session!!.channels
+        watch(LiveSession(row.groupId, all, all.indexOfFirst { it.streamId == picked.streamId }))
+    }
+    if (channel != null) LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
+
+    val current = channel?.let { vm.nowAndNext(it.streamId, nowSeconds).current }
+    val isDemo = app.parabol.data.DemoServer.isDemo(vm.activeProfile?.baseUrl)
+    val fromStart: (() -> Unit)? =
+        if (channel == null || current == null || !channel.hasCatchup || isDemo || vm.activeProfile?.isM3u == true) null
+        else ({
+            val start = current.startSeconds(vm.epgOffsetHours)
+            val minutes = ((current.stopSeconds(vm.epgOffsetHours) - start) / 60).toInt().coerceAtLeast(1)
+            preview.stop()
+            playSingle(context, vm.catchupUrl(channel.streamId, current.start, start, minutes), current.title)
+        })
+    val watchButton = rememberFirstItemFocus(ready = channel != null)
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(NightBg)) {
         val wide = maxWidth >= 600.dp
-        val wideTileHeight = minOf(240.dp, maxHeight * 0.42f)
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (wide) 48.dp else 20.dp, vertical = 20.dp)
-        ) {
-            HomeHeader(vm = vm, nowSeconds = nowSeconds, wide = wide, onOpen = onOpen)
-
-            Spacer(Modifier.height(if (wide) 48.dp else 28.dp))
-
-            val tiles = listOf(
-                HomeTileSpec(
-                    route = "live",
-                    title = stringResource(R.string.tab_live),
-                    subtitle = countOrLoading(vm, vm.liveStreams.size, R.string.home_live_subtitle),
-                    icon = Icons.Default.LiveTv,
-                    accent = LiveAccent
-                ),
-                HomeTileSpec(
-                    route = "movies",
-                    title = stringResource(R.string.tab_movies),
-                    subtitle = countOrLoading(vm, vm.vodStreams.size, R.string.home_movies_subtitle),
-                    icon = Icons.Default.Movie,
-                    accent = MoviesAccent
-                ),
-                HomeTileSpec(
-                    route = "series",
-                    title = stringResource(R.string.tab_series),
-                    subtitle = countOrLoading(vm, vm.seriesList.size, R.string.home_series_subtitle),
-                    icon = Icons.Default.VideoLibrary,
-                    accent = SeriesAccent
-                )
-            )
-
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    tiles.forEachIndexed { index, tile ->
-                        HomeTile(
-                            spec = tile,
-                            large = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(wideTileHeight),
-                            focusRequester = if (index == 0) firstTile else null,
-                            onClick = { onOpen(tile.route) }
-                        )
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    tiles.forEachIndexed { index, tile ->
-                        HomeTile(
-                            spec = tile,
-                            large = false,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(132.dp),
-                            focusRequester = if (index == 0) firstTile else null,
-                            onClick = { onOpen(tile.route) }
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(32.dp))
-            HomeStatus(vm)
-        }
-    }
-}
-
-private data class HomeTileSpec(
-    val route: String,
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val accent: Color
-)
-
-@Composable
-private fun countOrLoading(vm: MainViewModel, count: Int, formatRes: Int): String =
-    if (count == 0 && vm.loading) stringResource(R.string.loading)
-    else stringResource(formatRes, count)
-
-@Composable
-private fun HomeHeader(vm: MainViewModel, nowSeconds: Long, wide: Boolean, onOpen: (String) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = null,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            "Parabol",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.weight(1f))
-        // On a phone the header only has room for the logo and the two icon buttons.
-        if (wide) ClockText(nowSeconds, Modifier.padding(end = 8.dp))
-
-        // Active account: opens Settings, where accounts can be switched or added.
-        val profileName = vm.activeProfile?.name
-        if (profileName != null && wide) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .tvClickable(cornerRadius = 20) { onOpen("accounts") }
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        val height = maxHeight
+        if (wide) {
+            preview.Video(Modifier.fillMaxSize())
+            VideoScrim(strong = false)
+            // Nav at the top, the rest at the bottom; scrolls when it doesn't fit (phone on its side).
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    Icons.Default.Person,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    profileName,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 140.dp)
-                )
-            }
-        }
-        if (!wide) {
-            TvIconButton(onClick = { onOpen("accounts") }) {
-                Icon(Icons.Default.Person, contentDescription = stringResource(R.string.accounts_switch))
-            }
-        }
-        TvIconButton(onClick = { onOpen("settings") }) {
-            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.tab_settings))
-        }
-    }
-}
-
-@Composable
-private fun HomeTile(
-    spec: HomeTileSpec,
-    large: Boolean,
-    modifier: Modifier,
-    focusRequester: FocusRequester?,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        modifier = modifier
-            .tvClickable(cornerRadius = 20, focusRequester = focusRequester, onClick = onClick)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(spec.accent.copy(alpha = 0.30f), Color.Transparent),
-                    start = Offset(0f, 0f),
-                    end = Offset(900f, 900f)
-                )
-            )
-            .padding(if (large) 28.dp else 20.dp)
-    ) {
-        if (large) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                TileIcon(spec, 64.dp)
-                Column {
-                    Text(spec.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        spec.subtitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                TopNav(vm, MainTab.HOME, nowSeconds, open)
+                Column(Modifier.padding(top = 24.dp, bottom = 28.dp)) {
+                    if (channel != null) Hero(
+                        vm, channel, nowSeconds, large = height >= 480.dp, watchButton,
+                        onWatch = { watch(session) }, onFromStart = fromStart,
+                        modifier = Modifier.padding(horizontal = WidePadding).widthIn(max = 680.dp)
                     )
+                    HomeStatus(vm, Modifier.padding(start = WidePadding, end = WidePadding, top = 14.dp))
+                    if (row != null) {
+                        RowTitle(rowTitle, Modifier.padding(start = WidePadding, top = 18.dp, bottom = 10.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = WidePadding),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            itemsIndexed(row.channels, key = { _, c -> c.streamId }) { index, c ->
+                                NowCard(vm, c, nowSeconds) { watchFromRow(index) }
+                            }
+                        }
+                    }
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                TileIcon(spec, 56.dp)
-                Spacer(Modifier.width(20.dp))
-                Column {
-                    Text(spec.title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        spec.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height((height * 0.52f).coerceIn(300.dp, 460.dp)).clipToBounds()) {
+                    preview.Video(Modifier.fillMaxSize())
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to NightBg.copy(alpha = 0.55f), 0.25f to Color.Transparent,
+                                0.5f to NightBg.copy(alpha = 0.5f), 1f to NightBg
+                            )
+                        )
+                    )
+                    PhoneHeader(open)
+                    if (channel != null) Hero(
+                        vm, channel, nowSeconds, large = false, watchButton,
+                        onWatch = { watch(session) }, onFromStart = fromStart,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp)
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TileIcon(spec: HomeTileSpec, size: Dp) {
-    Box(
-        Modifier
-            .size(size)
-            .background(spec.accent.copy(alpha = 0.18f), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(spec.icon, contentDescription = null, tint = spec.accent, modifier = Modifier.size(size * 0.5f))
-    }
-}
-
-@Composable
-private fun HomeStatus(vm: MainViewModel) {
-    when {
-        vm.contentError && !vm.loading -> {
-            Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(R.string.load_failed),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { vm.retryConnection() }) {
-                        Text(stringResource(R.string.retry))
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp)) {
+                    item(key = "status") { HomeStatus(vm, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                    if (row != null) {
+                        item(key = "title") { RowTitle(rowTitle, Modifier.padding(start = 16.dp, bottom = 4.dp)) }
+                        itemsIndexed(row.channels, key = { _, c -> c.streamId }) { index, c ->
+                            NowRow(vm, c, nowSeconds) { watchFromRow(index) }
+                        }
                     }
                 }
-            }
-        }
-        vm.loading -> {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    stringResource(if (vm.readingStored) R.string.home_reading_stored else R.string.home_loading),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        app.parabol.data.DemoServer.isDemo(vm.activeProfile?.baseUrl) -> {
-            Text(
-                stringResource(R.string.home_demo_notice),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        else -> {
-            val exp = vm.userInfo?.expDate?.toLongOrNull()
-            if (exp != null && exp > 0) {
-                Text(
-                    stringResource(
-                        R.string.home_subscription_until,
-                        DateFormat.getDateInstance().format(Date(exp * 1000))
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                BottomNav(MainTab.HOME, open)
             }
         }
     }
+}
+
+private const val MAX_ROW = 20
+
+@Composable
+private fun PhoneHeader(onOpen: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.ic_logo), contentDescription = "Parabol",
+            modifier = Modifier.size(40.dp)
+        )
+        Spacer(Modifier.weight(1f))
+        Pill(onClick = { onOpen("accounts") }, icon = Icons.Default.Person, contentDescription = stringResource(R.string.accounts_switch))
+        Spacer(Modifier.width(8.dp))
+        Pill(onClick = { onOpen("settings") }, icon = Icons.Default.Settings, contentDescription = stringResource(R.string.tab_settings))
+    }
+}
+
+/** Large text for a programme; long titles get a smaller size instead of being cut off. */
+fun heroTitleSize(title: String, large: Boolean): TextUnit = when {
+    !large -> if (title.length <= 16) 40.sp else if (title.length <= 28) 32.sp else 26.sp
+    title.length <= 18 -> 68.sp
+    title.length <= 32 -> 52.sp
+    else -> 40.sp
+}
+
+@Composable
+private fun Hero(
+    vm: MainViewModel,
+    channel: LiveStream,
+    nowSeconds: Long,
+    large: Boolean,
+    watchButton: FocusRequester,
+    onWatch: () -> Unit,
+    onFromStart: (() -> Unit)?,
+    modifier: Modifier
+) {
+    val epg = vm.nowAndNext(channel.streamId, nowSeconds)
+    val offset = vm.epgOffsetHours
+    val current = epg.current
+    val title = current?.title?.takeIf { it.isNotBlank() } ?: channel.name
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HomeLogo(channel, 36.dp)
+            Spacer(Modifier.width(10.dp))
+            if (current != null) Text(channel.name, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(if (large) 14.dp else 10.dp))
+        val size = heroTitleSize(title, large)
+        Text(
+            title, fontSize = size, lineHeight = size * 1.02f, letterSpacing = size * -0.03f,
+            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
+        if (current != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatEpochTime(current.startSeconds(offset)), fontSize = 15.sp)
+                ProgrammeProgress(
+                    current, offset, nowSeconds,
+                    Modifier.padding(horizontal = 12.dp).then(if (large) Modifier.width(220.dp) else Modifier.weight(1f))
+                )
+                Text(formatEpochTime(current.stopSeconds(offset)), fontSize = 15.sp)
+                val next = epg.next.firstOrNull()
+                if (large && next != null) Text(
+                    stringResource(R.string.home_next, next.title), fontSize = 15.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(start = 20.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pill(
+                onClick = onWatch, primary = true, icon = Icons.Default.PlayArrow, focusRequester = watchButton,
+                text = stringResource(if (vm.hasWatchedChannel) R.string.home_continue else R.string.home_watch),
+                modifier = if (large) Modifier else Modifier.weight(1f)
+            )
+            if (onFromStart != null) Pill(
+                onClick = onFromStart, icon = Icons.Default.Replay,
+                text = if (large) stringResource(R.string.home_from_start) else null,
+                contentDescription = if (large) null else stringResource(R.string.home_from_start),
+                modifier = Modifier.heightIn(min = 48.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowTitle(text: String, modifier: Modifier) =
+    Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
+
+@Composable
+private fun HomeLogo(channel: LiveStream, size: Dp) = Artwork(
+    url = channel.streamIcon, contentScale = ContentScale.Fit,
+    modifier = Modifier.size(size).clip(RoundedCornerShape(size / 4))
+)
+
+/** TV/tablet: a channel with the programme that is on now. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+    LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
+    val current = vm.nowAndNext(channel.streamId, nowSeconds).current
+    val source = remember { MutableInteractionSource() }
+    val focused = source.isRemoteFocused()
+    val ink = if (focused) FocusInk else MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier
+            .size(194.dp, 112.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (focused) FocusFill else PillFill)
+            .combinedClickable(
+                interactionSource = source, indication = LocalIndication.current,
+                onLongClick = { vm.toggleFavorite("live:${channel.streamId}") }, onClick = onClick
+            )
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HomeLogo(channel, 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(channel.name, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            current?.title ?: stringResource(R.string.no_epg), color = ink,
+            fontSize = if (current != null) 17.sp else 13.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        if (current != null) {
+            Spacer(Modifier.height(8.dp))
+            ProgrammeProgress(current, vm.epgOffsetHours, nowSeconds, Modifier.fillMaxWidth(), color = if (focused) FocusInk else null)
+        }
+    }
+}
+
+/** Phone: the same as a list row. */
+@Composable
+private fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+    LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
+    val current = vm.nowAndNext(channel.streamId, nowSeconds).current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .tvClickable(onLongClick = { vm.toggleFavorite("live:${channel.streamId}") }, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HomeLogo(channel, 46.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(current?.title ?: channel.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (current != null) {
+                Spacer(Modifier.height(6.dp))
+                ProgrammeProgress(current, vm.epgOffsetHours, nowSeconds, Modifier.fillMaxWidth())
+            }
+        }
+        if (current != null) Text(
+            stringResource(R.string.until_time, formatEpochTime(current.stopSeconds(vm.epgOffsetHours))),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp)
+        )
+    }
+}
+
+@Composable
+private fun HomeStatus(vm: MainViewModel, modifier: Modifier) {
+    val subdued = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+    when {
+        vm.contentError && !vm.loading -> Surface(
+            modifier = modifier, color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.load_failed),
+                    color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { vm.retryConnection() }) { Text(stringResource(R.string.retry)) }
+            }
+        }
+        vm.loading -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(if (vm.readingStored) R.string.home_reading_stored else R.string.home_loading), color = subdued)
+        }
+        app.parabol.data.DemoServer.isDemo(vm.activeProfile?.baseUrl) ->
+            Text(stringResource(R.string.home_demo_notice), modifier, style = MaterialTheme.typography.bodySmall, color = subdued)
+        else -> {
+            // Only worth a line on Home when it is about to end; Settings always shows it.
+            val exp = vm.userInfo?.expDate?.toLongOrNull()
+            if (exp != null && exp > 0 && exp - System.currentTimeMillis() / 1000 < 14 * 86400) Text(
+                stringResource(R.string.home_subscription_until, DateFormat.getDateInstance().format(Date(exp * 1000))),
+                modifier, style = MaterialTheme.typography.bodySmall, color = subdued
+            )
+        }
+    }
+}
+
+// ---------------- Muted preview ----------------
+
+/** The muted stream behind Home. [stop] releases the connection straight away. */
+@Stable
+private class MutedPreview(private val placeholder: (@Composable () -> Unit)?) {
+    var player by mutableStateOf<ExoPlayer?>(null)
+    var started by mutableStateOf(false)
+
+    fun stop() {
+        player?.release()
+        player = null
+        started = false
+    }
+
+    @Composable
+    fun Video(modifier: Modifier) {
+        Box(modifier) {
+            if (placeholder != null) { placeholder.invoke(); return@Box }
+            val active = player
+            if (active != null) AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    }
+                },
+                update = { it.player = active },
+                modifier = Modifier.fillMaxSize()
+            )
+            // Until the first picture is there (or when there is none), show the dusk colors.
+            if (!started) DuskBackground()
+        }
+    }
+}
+
+@Composable
+private fun rememberMutedPreview(vm: MainViewModel, channel: LiveStream?): MutedPreview {
+    val context = LocalContext.current
+    val placeholder = LocalLiveVideoPlaceholder.current
+    val preview = remember { MutedPreview(placeholder) }
+    var visible by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                // RESUMED: the screen we came from is gone, and so is its stream.
+                Lifecycle.Event.ON_RESUME -> visible = true
+                Lifecycle.Event.ON_STOP -> { visible = false; preview.stop() }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            preview.stop()
+        }
+    }
+
+    val streamId = channel?.streamId
+    LaunchedEffect(streamId, visible, vm.userInfo) {
+        if (!visible || streamId == null || placeholder != null || !vm.previewAllowed()) {
+            preview.stop()
+            return@LaunchedEffect
+        }
+        preview.stop()
+        val url = vm.liveUrl(streamId)
+        if (url.isBlank()) return@LaunchedEffect
+        preview.player = PlayerFactory.create(context).apply {
+            volume = 0f
+            addListener(object : Player.Listener {
+                private var triedTs = false
+                override fun onRenderedFirstFrame() { preview.started = true }
+                override fun onPlayerError(error: PlaybackException) {
+                    // Same fallback as Live TV; otherwise stay quiet and keep the dusk background.
+                    if (!triedTs && url.endsWith(".m3u8")) {
+                        triedTs = true
+                        setMediaItem(MediaItem.fromUri(url.removeSuffix(".m3u8") + ".ts"))
+                        prepare()
+                    } else preview.started = false
+                }
+            })
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    return preview
 }
