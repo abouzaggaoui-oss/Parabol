@@ -12,8 +12,8 @@ android {
         applicationId = "app.parabol"
         minSdk = 24
         targetSdk = 36
-        versionCode = 34
-        versionName = "2.12.0"
+        versionCode = 35
+        versionName = "2.13.0"
     }
 
     // Release signing: one fixed key, supplied by CI via environment variables
