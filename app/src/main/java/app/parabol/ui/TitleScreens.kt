@@ -107,6 +107,7 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
     val episodeInfo = remember(response) {
         seasons.flatMap { it.second }.associate { it.id to TitleInfo.of(it.info) }
     }
+    val pictures = remember(episodeInfo) { episodeInfo.values.any { it?.image != null } }
     val going = vm.watching.firstOrNull { it.key == "series:$seriesId" && episodeInfo.containsKey(it.episodeId) }
     val nextId = going?.episodeId ?: seasons.firstNotNullOfOrNull { it.second.firstOrNull() }?.id
     val nextNumber = seasons.firstNotNullOfOrNull { (season, list) ->
@@ -140,26 +141,42 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
                 )
             }
             items(episodes, key = { "ep-${it.id}" }) { episode ->
-                EpisodeRow(episode, episodeInfo[episode.id], Modifier.padding(horizontal = edge)) { play(episode.id) }
+                EpisodeRow(episode, episodeInfo[episode.id], pictures, Modifier.padding(horizontal = edge)) { play(episode.id) }
             }
         }
     }
 }
 
 @Composable
-private fun EpisodeRow(episode: Episode, info: TitleInfo?, modifier: Modifier, onClick: () -> Unit) {
+private fun EpisodeRow(episode: Episode, info: TitleInfo?, pictures: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val facts = listOfNotNull(info?.minutes?.takeIf { it > 0 }?.let { duration(it) }, info?.quality?.video)
     Card(modifier.fillMaxWidth().tvClickable(cornerRadius = 12, onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(horizontal = if (pictures) 10.dp else 16.dp, vertical = if (pictures) 10.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // The size is fixed, so rows don't jump when a picture arrives.
+            if (pictures) Artwork(
+                info?.smallImage, ContentScale.Crop,
+                Modifier.padding(end = 14.dp).width(if (wide) 168.dp else 112.dp).aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(8.dp)).background(NightBg),
+                fallbackText = episode.episodeNumber
+            )
             Text(
                 episode.episodeNumber,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(36.dp)
+                modifier = Modifier.width(if (pictures && !wide) 24.dp else 36.dp)
             )
             Column(Modifier.weight(1f)) {
                 Text(
                     episode.title.orEmpty(), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                if (pictures && !wide && facts.isNotEmpty()) Text(
+                    facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 info?.plot?.let {
                     Text(
@@ -168,8 +185,7 @@ private fun EpisodeRow(episode: Episode, info: TitleInfo?, modifier: Modifier, o
                     )
                 }
             }
-            val facts = listOfNotNull(info?.minutes?.takeIf { it > 0 }?.let { duration(it) }, info?.quality?.video)
-            if (facts.isNotEmpty()) Text(
+            if (facts.isNotEmpty() && !(pictures && !wide)) Text(
                 facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp)
             )

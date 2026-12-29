@@ -384,13 +384,16 @@ class ReadmeScreenshots {
         quality = MediaQuality(3840, 1608, "HDR", "eac3", 6)
     )
 
+    /** Pictures from the open films of the demo account; the last episode has none. */
+    private val stills = listOf("big-buck-bunny.jpg", "elephants-dream.jpg", "sintel.jpg", "big-buck-bunny.jpg", "elephants-dream.jpg")
+
     private fun seriesDetails(): SeriesInfoResponse {
         val part = { q: String -> com.google.gson.JsonParser.parseString(q) }
         return SeriesInfoResponse(
             SeriesInfoDetail(name = "Dossier Delta", plot = "Een rechercheteam in de Zeeuwse delta heropent oude zaken.", genre = part("\"Misdaad\""), releaseDate = part("\"2023-09-01\""), rating = part("\"8.1\"")),
             mapOf("1" to (1..6).map {
                 Episode("$it", "Aflevering $it: Hoog water", "mkv", it, 1, info = part(
-                    """{"plot":"Bij eb komt een oude auto boven water.","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
+                    """{"movie_image":"${stills.getOrNull(it - 1)?.let { s -> "https://still.invalid/$s" }.orEmpty()}","plot":"Bij eb komt een oude auto boven water.","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
                 ))
             })
         )
@@ -436,6 +439,10 @@ class ReadmeScreenshots {
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
         compose.onRoot().captureRoboImage("build/tvscale/series-tv-episode.png")
+        val picked = PlayerQueue.startIndex
+        repeat(4) { press(Key.DirectionDown) }
+        compose.onRoot().captureRoboImage("build/tvscale/series-tv-last.png")
+        assertEquals(1, picked)
         assertEquals(6, PlayerQueue.items.size)
         assertEquals(1, PlayerQueue.startIndex)
     }
@@ -783,6 +790,9 @@ private object Demo {
     private val cache = HashMap<String, Painter>()
 
     fun artwork(url: String?): Painter? {
+        if (url != null && url.startsWith("https://still.invalid/")) return cache.getOrPut(url) {
+            BitmapPainter(android.graphics.BitmapFactory.decodeFile("../docs/demo/" + url.substringAfterLast('/')).asImageBitmap())
+        }
         if (url == null || !url.startsWith("demo://")) return null
         return cache.getOrPut(url) {
             val parts = url.removePrefix("demo://").split("/", limit = 3)

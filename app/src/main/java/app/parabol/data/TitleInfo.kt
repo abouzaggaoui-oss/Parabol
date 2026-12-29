@@ -69,7 +69,12 @@ data class TitleInfo(
     val image: String? = null,
     val quality: MediaQuality? = null
 ) {
+    /** [image] in a size that fits a row of a list. TMDB pictures are otherwise many times larger. */
+    val smallImage: String? get() = image?.replace(tmdbSize, "$1w300/")
+
     companion object {
+        private val tmdbSize = Regex("^(https?://image\\.tmdb\\.org/t/p/)[^/]+/")
+
         /** The "info" part of a get_vod_info answer; null when the provider sends nothing usable. */
         fun ofMovie(response: JsonElement?): TitleInfo? =
             of(response?.takeIf { it.isJsonObject }?.asJsonObject?.get("info"))

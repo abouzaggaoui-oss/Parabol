@@ -45,6 +45,24 @@ class TitleInfoTest {
         assertEquals(25, TitleInfo.of(episodes[1].info)!!.minutes)
     }
 
+    @Test fun episodePicturesAreAskedForSmall() {
+        fun small(url: String) = TitleInfo(image = url).smallImage
+        assertEquals("https://image.tmdb.org/t/p/w300/abc.jpg", small("https://image.tmdb.org/t/p/w600_and_h900_bestv2/abc.jpg"))
+        assertEquals("https://image.tmdb.org/t/p/w300/abc.jpg", small("https://image.tmdb.org/t/p/original/abc.jpg"))
+        assertEquals("http://tv.example/images/abc.jpg", small("http://tv.example/images/abc.jpg"))
+    }
+
+    /** Even a very long series is read in an instant. */
+    @Test fun longSeriesIsReadQuickly() {
+        val episode = """{"movie_image":"https://image.tmdb.org/t/p/original/abc.jpg","plot":"${"Verhaal ".repeat(40)}","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
+        val parsed = List(1000) { JsonParser.parseString(episode) }
+        parsed.forEach { TitleInfo.of(it) } // warm up
+        val start = System.nanoTime()
+        parsed.forEach { TitleInfo.of(it) }
+        val ms = (System.nanoTime() - start) / 1e6
+        org.junit.Assert.assertTrue("$ms ms", ms < 500)
+    }
+
     @Test fun qualityNames() {
         assertEquals("Full HD", MediaQuality(1920, 800).video)
         assertEquals("Full HD", MediaQuality(1440, 1080).video)

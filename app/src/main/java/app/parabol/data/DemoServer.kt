@@ -26,6 +26,9 @@ object DemoServer {
 
     private const val SAMPLES = "https://raw.githubusercontent.com/abouzaggaoui-oss/Parabol/3d776287e3223febb079eec1bf576b384bffb69a/docs/demo/"
 
+    /** A picture from each film, for the episodes; also a fixed version. */
+    private const val PICTURES = "https://raw.githubusercontent.com/abouzaggaoui-oss/Parabol/9eb92f482ebc0f626cf141d54c33dc875799a516/docs/demo/"
+
     private data class Film(val id: Int, val title: String, val file: String, val year: Int, val height: Int, val plot: String)
 
     private val films = listOf(
@@ -92,6 +95,7 @@ object DemoServer {
         addProperty("genre", "Animatie")
         addProperty("releasedate", "${film.year}")
         addProperty("duration_secs", 300)
+        addProperty("movie_image", PICTURES + film.file.replace(".mp4", ".jpg"))
         add("video", JsonObject().apply { addProperty("width", 854); addProperty("height", film.height) })
         add("audio", JsonObject().apply { addProperty("codec_name", "aac"); addProperty("channels", 2) })
     }

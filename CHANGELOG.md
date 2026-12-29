@@ -2,7 +2,7 @@
 
 ## Nog niet uitgebracht
 
-- **Eerst lezen, dan kijken**: een film opent nu een eigen pagina met het verhaal, jaar, duur, score, spelers en de kwaliteit van beeld en geluid. Daarna kies je Afspelen, Verder kijken of Vanaf het begin. Series hebben dezelfde pagina, met de kwaliteit per aflevering. Wat er staat, hangt af van je aanbieder.
+- **Eerst lezen, dan kijken**: een film opent nu een eigen pagina met het verhaal, jaar, duur, score, spelers en de kwaliteit van beeld en geluid. Daarna kies je Afspelen, Verder kijken of Vanaf het begin. Series hebben dezelfde pagina, met per aflevering een beeld, de duur en de kwaliteit. Wat er staat, hangt af van je aanbieder.
 - **Kwaliteit in beeld**: bij live tv toont de balk onderin ook beeld en geluid, zoals Full HD en Dolby Digital 5.1. Bij films en series staat dat bovenin de speler.
 - **Zoeken met je stem op tv**: de knop Spreek in deed op tv niets en is daar weg. De microfoonknop van de afstandsbediening vult het zoekveld; de cursor staat daar meteen in.
 - **Films zonder foutmelding over geluid**: weigert je tv Dolby, DTS of surround (AUDIO_TRACK_INIT_FAILED), dan speelt Parabol nu vanzelf verder in stereo.
