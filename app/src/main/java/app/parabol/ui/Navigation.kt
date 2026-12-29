@@ -135,6 +135,11 @@ fun TopNav(vm: MainViewModel, current: MainTab, nowSeconds: Long, onOpen: (Strin
         Spacer(Modifier.width(16.dp))
         MainTab.entries.forEach { tab -> TopNavItem(tab, tab == current) { onOpen(tab.route) } }
         Spacer(Modifier.weight(1f))
+        Pill(
+            onClick = { onOpen("search") }, icon = Icons.Default.Search,
+            contentDescription = stringResource(R.string.search_open)
+        )
+        Spacer(Modifier.width(8.dp))
         vm.activeProfile?.name?.let { name ->
             Pill(
                 onClick = { onOpen("accounts") }, text = name, icon = Icons.Default.Person,

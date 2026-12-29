@@ -197,7 +197,7 @@ SCREENS.home = () => {
 
 // ---------------- Account choice (before Home when there are several accounts) ----------------
 
-const AVATAR_COLORS = ['#F5B841', '#9C8CFF', '#4FD1C5', '#FF7A6B', '#6BB8FF', '#8BD17C', '#E58BD8', '#FFA45C'];
+const AVATAR_COLORS = ['#FF6E40', '#B794FF', '#FF5C93', '#FFB08C', '#E07BE8', '#9A8BFF', '#FF8A80', '#F3A6D0'];
 
 SCREENS.accounts = () => {
   const el = h('div.accounts');

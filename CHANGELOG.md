@@ -1,5 +1,11 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Zoeken in alles**: het vergrootglas bovenaan zoekt tegelijk in zenders, films en series, ook buiten de groep die je open hebt. Verborgen groepen doen niet mee.
+- **Zoeken met je stem**: kies Spreek in en zeg wat je wilt kijken. Parabol gebruikt de spraakherkenning van je apparaat en vraagt zelf geen toestemming voor de microfoon. Heeft een apparaat geen spraakherkenning, dan kun je typen.
+- **Wie kijkt er?**: de accounts hebben nu kleuren uit het logo in plaats van de oude gele kleur.
+
 ## Nieuw in v2.9.0
 
 - **Nieuw ontwerp**, ook in de desktopversie. De zender die je het laatst keek speelt zonder geluid achter Home, met daaronder wat er nu op je favorieten is. Verder kijken is één klik.

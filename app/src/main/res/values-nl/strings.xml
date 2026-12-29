@@ -52,7 +52,6 @@
     <string name="player_error">Afspeelfout. Probeer het andere streamformaat in Instellingen.</string>
 
     <!-- Filters -->
-    <string name="search_global">Zoek in alle groepen</string>
     <string name="search_groups">Zoek groepen…</string>
     <string name="show_all">Alles tonen</string>
     <string name="hide_all">Alles verbergen</string>
@@ -139,4 +138,13 @@
     <string name="settings_home_video">Beeld op de achtergrond</string>
     <string name="settings_home_video_hint">Speel je laatste zender zonder geluid af achter Home en Live tv. Niet via mobiel internet, en niet als alle verbindingen van je abonnement in gebruik zijn.</string>
     <string name="epg_later">Daarna</string>
+    <!-- Search -->
+    <string name="search_open">Zoeken</string>
+    <string name="search_speak">Spreek in</string>
+    <string name="search_everything">Zender, film of serie</string>
+    <string name="search_voice_prompt">Zeg de naam van een zender, film of serie</string>
+    <string name="search_voice_missing">Dit apparaat heeft geen spraakherkenning.</string>
+    <string name="search_hint_voice">Kies Spreek in en zeg wat je wilt kijken, of typ het.</string>
+    <string name="search_hint_typing">Typ de naam van een zender, film of serie.</string>
+    <string name="search_nothing">Niets gevonden voor ‘%1$s’.</string>
 </resources>

@@ -52,7 +52,6 @@
     <string name="player_error">Playback error. Try the other stream format in Settings.</string>
 
     <!-- Filters -->
-    <string name="search_global">Search across all groups</string>
     <string name="search_groups">Search groups…</string>
     <string name="show_all">Show all</string>
     <string name="hide_all">Hide all</string>
@@ -139,4 +138,13 @@
     <string name="settings_home_video">Video in the background</string>
     <string name="settings_home_video_hint">Play your last channel without sound behind Home and Live TV. Not over mobile data, and not when all connections of your subscription are in use.</string>
     <string name="epg_later">Later</string>
+    <!-- Search -->
+    <string name="search_open">Search</string>
+    <string name="search_speak">Speak</string>
+    <string name="search_everything">Channel, movie or series</string>
+    <string name="search_voice_prompt">Say the name of a channel, movie or series</string>
+    <string name="search_voice_missing">This device has no speech recognition.</string>
+    <string name="search_hint_voice">Choose Speak and say what you want to watch, or type it.</string>
+    <string name="search_hint_typing">Type the name of a channel, movie or series.</string>
+    <string name="search_nothing">Nothing found for “%1$s”.</string>
 </resources>

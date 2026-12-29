@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -182,6 +183,8 @@ private fun PhoneHeader(onOpen: (String) -> Unit) {
             modifier = Modifier.size(40.dp)
         )
         Spacer(Modifier.weight(1f))
+        Pill(onClick = { onOpen("search") }, icon = Icons.Default.Search, contentDescription = stringResource(R.string.search_open))
+        Spacer(Modifier.width(8.dp))
         Pill(onClick = { onOpen("accounts") }, icon = Icons.Default.Person, contentDescription = stringResource(R.string.accounts_switch))
         Spacer(Modifier.width(8.dp))
         Pill(onClick = { onOpen("settings") }, icon = Icons.Default.Settings, contentDescription = stringResource(R.string.tab_settings))
@@ -270,7 +273,7 @@ private fun HomeLogo(channel: LiveStream, size: Dp) = Artwork(
 /** TV/tablet: a channel with the programme that is on now. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+internal fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
     LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
     val current = vm.nowAndNext(channel.streamId, nowSeconds).current
     val source = remember { MutableInteractionSource() }
@@ -307,7 +310,7 @@ private fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, on
 
 /** Phone: the same as a list row. */
 @Composable
-private fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onClick: () -> Unit) {
+internal fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, showName: Boolean = false, onClick: () -> Unit) {
     LaunchedEffect(channel.streamId, nowSeconds / 900) { vm.loadShortEpg(channel.streamId) }
     val current = vm.nowAndNext(channel.streamId, nowSeconds).current
     Row(
@@ -320,6 +323,10 @@ private fun NowRow(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, onC
         HomeLogo(channel, 46.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
+            if (showName && current != null) Text(
+                channel.name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
             Text(current?.title ?: channel.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (current != null) {
                 Spacer(Modifier.height(6.dp))

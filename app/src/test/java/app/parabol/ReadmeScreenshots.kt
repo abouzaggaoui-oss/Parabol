@@ -18,6 +18,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -48,6 +55,7 @@ import app.parabol.ui.GroupsManagerScreen
 import app.parabol.ui.HomeScreen
 import app.parabol.ui.LiveTvScreen
 import app.parabol.ui.LoginScreen
+import app.parabol.ui.SearchScreen
 import app.parabol.ui.SettingsScreen
 import app.parabol.ui.LocalArtworkOverride
 import app.parabol.ui.LocalLiveVideoPlaceholder
@@ -211,6 +219,84 @@ class ReadmeScreenshots {
         withRemote("guide-calm") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
+    // ---- Search by voice ----
+
+    /** Gives the test device a speech recognition app; without one the button isn't shown. */
+    private fun installSpeechRecognition() {
+        val pm = org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>().packageManager)
+        val name = android.content.ComponentName("test.speech", "test.speech.Listen")
+        pm.addActivityIfNotPresent(name)
+        pm.addIntentFilterForActivity(name, android.content.IntentFilter(SPEECH).apply { addCategory(android.content.Intent.CATEGORY_DEFAULT) })
+    }
+
+    /** Lets the search, which runs in the background, finish. */
+    private fun settle() = repeat(15) {
+        Thread.sleep(20)
+        compose.waitForIdle()
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    /** The speech recognition app answers with what it heard. */
+    private fun answer(vararg heard: String) {
+        val shadow = org.robolectric.Shadows.shadowOf(compose.activity)
+        val request = shadow.nextStartedActivityForResult.intent
+        assertEquals(SPEECH, request.action)
+        compose.runOnUiThread {
+            shadow.receiveResult(
+                request, android.app.Activity.RESULT_OK,
+                android.content.Intent().putStringArrayListExtra("android.speech.extra.RESULTS", arrayListOf(*heard))
+            )
+        }
+        settle()
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteVoiceSearch() {
+        installSpeechRecognition()
+        val vm = demoViewModel()
+        val opened = mutableListOf<String>()
+        val press = withRemote("search-start") { SearchScreen(vm, onOpen = { opened += it }, onOpenSeries = { opened += "series $it" }, onBack = {}) }
+        settle()
+        press(Key.DirectionCenter) // starts on the microphone button
+        answer("loemen drie", "zoek naar lumen drie")
+        compose.onRoot().captureRoboImage("build/tvscale/search-channel.png")
+        press(Key.DirectionCenter) // the first result has the focus
+        assertEquals(listOf("live"), opened)
+        assertEquals("Lumen 3", vm.resumeLiveSession!!.run { channels[index].name })
+
+        press(Key.DirectionUp) // back to the microphone
+        press(Key.DirectionCenter)
+        answer("kade")
+        compose.onRoot().captureRoboImage("build/tvscale/search-mixed.png")
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals("series 3006", opened.last())
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneVoiceSearch() {
+        installSpeechRecognition()
+        shoot("search-phone-start", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        compose.onNodeWithContentDescription("Spreek in").performClick()
+        answer("de")
+        compose.onRoot().captureRoboImage("build/tvscale/search-phone.png")
+    }
+
+    /** No speech recognition (some TVs): no microphone button, typing still works. */
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun searchWithoutSpeech() {
+        shoot("search-typing", "build/tvscale") { SearchScreen(demoViewModel(), {}, {}, {}) }
+        compose.onAllNodesWithText("Spreek in").assertCountEquals(0)
+        compose.onNode(hasSetTextAction()).performTextInput("delta")
+        settle()
+        settle()
+        compose.onNodeWithText("Delta 24").assertExists()
+        compose.onRoot().captureRoboImage("build/tvscale/search-typed.png")
+    }
+
     // ---- Phone ----
 
     @Test
@@ -298,6 +384,7 @@ class ReadmeScreenshots {
     }
 
     companion object {
+        const val SPEECH = "android.speech.action.RECOGNIZE_SPEECH"
         const val PHONE = "nl-w411dp-h891dp-port-xhdpi"
         const val TV = "nl-w960dp-h540dp-land-television-xhdpi"
         const val TV_SMALL = "nl-w640dp-h360dp-land-television-xxhdpi"

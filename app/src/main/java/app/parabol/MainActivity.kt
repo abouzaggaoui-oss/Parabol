@@ -121,6 +121,14 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
         composable("home") {
             HomeScreen(vm = vm, onOpen = open)
         }
+        composable("search") {
+            SearchScreen(
+                vm = vm,
+                onOpen = open,
+                onOpenSeries = { id -> nav.navigate("seriesDetail/$id") },
+                onBack = { nav.popBackStack() }
+            )
+        }
         composable("live") {
             LiveTvScreen(
                 vm = vm,
