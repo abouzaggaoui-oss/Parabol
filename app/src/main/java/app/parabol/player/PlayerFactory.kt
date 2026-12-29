@@ -166,6 +166,8 @@ object PlayerFactory {
             error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
                 error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ->
                 R.string.player_error_audio
+            error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ->
+                return context.getString(R.string.player_error_read) + " (" + PlaybackRetry.cause(error) + ")"
             error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                 error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
                 R.string.player_error_container

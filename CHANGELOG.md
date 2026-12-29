@@ -3,6 +3,7 @@
 ## Nog niet uitgebracht
 
 - **Films zonder foutmelding over geluid**: weigert je tv Dolby, DTS of surround (AUDIO_TRACK_INIT_FAILED), dan speelt Parabol nu vanzelf verder in stereo.
+- **Haperende verbinding**: valt een film of aflevering weg, dan probeert Parabol het tot drie keer opnieuw op dezelfde plek. Lukt dat niet, dan noemt de melding de echte oorzaak.
 
 ## Nieuw in v2.10.0
 

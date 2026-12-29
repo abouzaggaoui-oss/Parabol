@@ -157,4 +157,5 @@
     <string name="settings_licenses">Open source and licenses</string>
     <string name="settings_licenses_hint">Parabol is free software (GPL-3.0). See the source code address and the components used.</string>
     <string name="player_error_audio">The audio output of this device doesn\'t work right now. Restart the device and check its sound settings.</string>
+    <string name="player_error_read">The video stopped arriving. Your provider may be busy or the file may be damaged.</string>
 </resources>
