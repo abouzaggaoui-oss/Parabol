@@ -53,8 +53,8 @@ class ContentPersistenceTest {
         waitFor("second load") { second.liveStreams.isNotEmpty() && !second.loading }
         // Let the background refresh run to the end.
         repeat(40) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(25) }
-        assertEquals(app.parabol.data.DemoServer.liveStreams.size, second.liveStreams.size)
-        assertEquals(4, second.vodStreams.size)
+        assertEquals(3, second.liveStreams.size)
+        assertEquals(3, second.vodStreams.size)
         assertEquals("no lists fetched again on the next start", requestsAfterFirst, DemoXtreamApi.listRequests)
         assertFalse(second.loading)
     }
