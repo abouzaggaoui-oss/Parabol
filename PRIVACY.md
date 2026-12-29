@@ -2,7 +2,7 @@
 
 *Laatst bijgewerkt: 2 november 2026*
 
-Parabol is een mediaspeler voor Android, Google TV, Windows en macOS. Deze verklaring beschrijft welke gegevens de app gebruikt.
+Parabol is een mediaspeler voor Android, Google TV en Windows. Deze verklaring beschrijft welke gegevens de app gebruikt.
 
 ## Wat Parabol niet doet
 
