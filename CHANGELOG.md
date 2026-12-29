@@ -6,6 +6,8 @@
 - **Live tv**: de zender speelt door achter de tv-gids. Groepen staan als knoppen boven de gids; via de eerste knop open je de hele lijst met zoeken. Het gedeelde scherm met drie kolommen is vervallen.
 - **Nieuw logo**: een platte P met een afspeelknop, van roze naar goud op wijnrood. Ook als app-icoon, tv-banner en in de desktopversie.
 - **Nieuwe accentkleur**: knoppen en markeringen zijn oranje, zoals in het logo, in plaats van geel.
+- **Inlogscherm op tv**: smaller en rustiger; de velden liepen over de hele breedte van het scherm.
+- **Laatste resten van opnemen weg**: de melding bij het verwijderen van een account noemde nog geplande opnames.
 - **Vanaf het begin**: begin het lopende programma opnieuw vanaf Home, als je aanbieder terugkijken ondersteunt.
 - Home, Live tv, Films en Series staan altijd in beeld: bovenaan op tv, onderaan op de telefoon.
 - **Instellingen › Beeld op de achtergrond** zet het beeld achter de menu's uit; Live tv toont dan een rustige lijst met Nu, Straks en Daarna. Er speelt ook niets vanzelf via mobiel internet (Android), of als je aanbieder meldt dat alle verbindingen van je abonnement in gebruik zijn.

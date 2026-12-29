@@ -60,7 +60,7 @@ ipcMain.on('app:version', (event) => { event.returnValue = app.getVersion(); });
 let media = null;
 function mediaService() {
   if (!media) {
-    media = createMediaService(app, () => null);
+    media = createMediaService(app);
   }
   return media;
 }

@@ -62,17 +62,9 @@
     <string name="load_subtitles">Subtitles (SRT/VTT)</string>
     <string name="subtitles_loaded">Subtitles loaded</string>
 
-    <!-- Recording & catch-up -->
-    <string name="recording_schedule">Record</string>
-    <string name="recording_scheduled_cancel">Scheduled — cancel</string>
+    <!-- Catch-up -->
     <string name="catchup_watch">Watch back</string>
-    <string name="tab_recordings">Recordings</string>
-    <string name="recordings_scheduled">Scheduled</string>
-    <string name="recordings_completed">Recorded</string>
-    <string name="recordings_none_scheduled">No recordings scheduled. Open a channel\'s TV guide and tap \"Record\" on an upcoming programme.</string>
-    <string name="recordings_none_completed">No recordings yet.</string>
-    <string name="recording_cancel_confirm">Cancel</string>
-    <string name="recording_delete">Delete</string>
+    <string name="cancel">Cancel</string>
 
     <!-- Accounts -->
     <string name="settings_accounts">Accounts</string>
@@ -83,9 +75,8 @@
     <string name="account_name_hint">Account name (e.g. \"Home\")</string>
     <string name="load_failed">Could not reach your provider. Check your internet connection.</string>
     <string name="retry">Retry</string>
-    <string name="recording_now">Record now</string>
     <string name="account_remove_title">Remove %1$s?</string>
-    <string name="account_remove_message">This also removes this account\'s favorites, hidden groups and scheduled recordings. Completed recordings stay on your device.</string>
+    <string name="account_remove_message">This also removes this account\'s favorites and hidden groups.</string>
     <!-- Redesign v2 -->
     <string name="home_loading">Loading content…</string>
     <string name="home_subscription_until">Subscription valid until %1$s</string>

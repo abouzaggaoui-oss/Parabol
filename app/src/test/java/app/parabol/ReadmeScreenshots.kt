@@ -47,6 +47,7 @@ import app.parabol.ui.BrowseType
 import app.parabol.ui.GroupsManagerScreen
 import app.parabol.ui.HomeScreen
 import app.parabol.ui.LiveTvScreen
+import app.parabol.ui.LoginScreen
 import app.parabol.ui.SettingsScreen
 import app.parabol.ui.LocalArtworkOverride
 import app.parabol.ui.LocalLiveVideoPlaceholder
@@ -122,6 +123,14 @@ class ReadmeScreenshots {
         SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {})
     }
 
+    @Test
+    @Config(qualifiers = TV_SMALL)
+    fun tvSmallLogin() = shoot("login", "build/tvscale") { LoginScreen(demoViewModel(), onLoggedIn = {}, onBack = {}) }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneLogin() = shoot("login-phone", "build/tvscale") { LoginScreen(demoViewModel(), onLoggedIn = {}) }
+
     // ---- Remote control: every main action must be reachable with the D-pad ----
 
     /** Shows a screen as with a remote (not touch) and returns what [key] presses keys with. */
@@ -136,6 +145,18 @@ class ReadmeScreenshots {
             compose.waitForIdle() // passes the state change on to the composition
             repeat(20) { compose.mainClock.advanceTimeByFrame() }
         }
+    }
+
+    /** The login form can be walked through with the remote, from the first field to the last button. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteLogin() {
+        var cancelled = false
+        val press = withRemote("remote-login") { LoginScreen(demoViewModel(), onLoggedIn = {}, onBack = { cancelled = true }) }
+        repeat(8) { press(Key.DirectionDown) }
+        compose.onRoot().captureRoboImage("build/tvscale/remote-login-end.png")
+        press(Key.DirectionCenter)
+        assertEquals(true, cancelled)
     }
 
     @Test

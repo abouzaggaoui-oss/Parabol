@@ -62,17 +62,9 @@
     <string name="load_subtitles">Ondertiteling (SRT/VTT)</string>
     <string name="subtitles_loaded">Ondertiteling geladen</string>
 
-    <!-- Recording & catch-up -->
-    <string name="recording_schedule">Opnemen</string>
-    <string name="recording_scheduled_cancel">Ingepland — annuleren</string>
+    <!-- Catch-up -->
     <string name="catchup_watch">Terugkijken</string>
-    <string name="tab_recordings">Opnames</string>
-    <string name="recordings_scheduled">Gepland</string>
-    <string name="recordings_completed">Opgenomen</string>
-    <string name="recordings_none_scheduled">Nog geen opnames ingepland. Open de tv-gids van een kanaal en tik op \"Opnemen\" bij een aankomend programma.</string>
-    <string name="recordings_none_completed">Nog geen opnames.</string>
-    <string name="recording_cancel_confirm">Annuleren</string>
-    <string name="recording_delete">Verwijderen</string>
+    <string name="cancel">Annuleren</string>
 
     <!-- Accounts -->
     <string name="settings_accounts">Accounts</string>
@@ -83,9 +75,8 @@
     <string name="account_name_hint">Naam voor dit account (bijv. \"Thuis\")</string>
     <string name="load_failed">Je provider is niet bereikbaar. Controleer je internetverbinding.</string>
     <string name="retry">Opnieuw proberen</string>
-    <string name="recording_now">Nu opnemen</string>
     <string name="account_remove_title">%1$s verwijderen?</string>
-    <string name="account_remove_message">Hiermee verwijder je ook de favorieten, verborgen groepen en geplande opnames van dit account. Voltooide opnames blijven op je toestel staan.</string>
+    <string name="account_remove_message">Hiermee verwijder je ook de favorieten en verborgen groepen van dit account.</string>
     <!-- Redesign v2 -->
     <string name="home_loading">Content laden…</string>
     <string name="home_subscription_until">Abonnement geldig tot %1$s</string>

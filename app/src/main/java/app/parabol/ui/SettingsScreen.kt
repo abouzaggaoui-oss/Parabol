@@ -52,7 +52,7 @@ fun SettingsScreen(vm: MainViewModel, onLogout: () -> Unit, onManageGroups: () -
             },
             dismissButton = {
                 TextButton(onClick = { profilePendingRemoval = null }) {
-                    Text(stringResource(R.string.recording_cancel_confirm))
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
