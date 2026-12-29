@@ -387,15 +387,17 @@ class ReadmeScreenshots {
     /** Pictures from the open films of the demo account; the last episode has none. */
     private val stills = listOf("big-buck-bunny.jpg", "elephants-dream.jpg", "sintel.jpg", "big-buck-bunny.jpg", "elephants-dream.jpg")
 
+    private val episodeTitles = listOf("Hoog water", "De sluiswachter", "Stille getuigen", "Mist boven de plaat", "Het logboek", "Springtij")
+
     private fun seriesDetails(): SeriesInfoResponse {
         val part = { q: String -> com.google.gson.JsonParser.parseString(q) }
         return SeriesInfoResponse(
             SeriesInfoDetail(name = "Dossier Delta", plot = "Een rechercheteam in de Zeeuwse delta heropent oude zaken.", genre = part("\"Misdaad\""), releaseDate = part("\"2023-09-01\""), rating = part("\"8.1\"")),
-            mapOf("1" to (1..6).map {
-                Episode("$it", "Aflevering $it: Hoog water", "mkv", it, 1, info = part(
-                    """{"movie_image":"${stills.getOrNull(it - 1)?.let { s -> "https://still.invalid/$s" }.orEmpty()}","plot":"Bij eb komt een oude auto boven water.","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
+            (1..2).associate { season -> "$season" to (1..6).map {
+                Episode("${it + (season - 1) * 6}", episodeTitles[it - 1], "mkv", it, season, info = part(
+                    """{"movie_image":"${stills.getOrNull(it - 1)?.let { s -> "https://still.invalid/$s" }.orEmpty()}","plot":"Bij eb komt een oude auto boven water. Het team vraagt zich af wie hem daar heeft achtergelaten, en waarom niemand hem miste.","duration_secs":2700,"video":{"width":1920,"height":1080},"audio":{"codec_name":"ac3","channels":6}}"""
                 ))
-            })
+            } }
         )
     }
 
@@ -435,16 +437,34 @@ class ReadmeScreenshots {
         val vm = demoViewModel()
         Demo.apply(vm, openSeries = seriesDetails())
         val press = withRemote("series-tv") { SeriesDetailScreen(vm, 3002) {} }
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        press(Key.DirectionDown) // the first episode, not the one below the button
+        press(Key.DirectionRight)
         press(Key.DirectionCenter)
         compose.onRoot().captureRoboImage("build/tvscale/series-tv-episode.png")
-        val picked = PlayerQueue.startIndex
-        repeat(4) { press(Key.DirectionDown) }
-        compose.onRoot().captureRoboImage("build/tvscale/series-tv-last.png")
-        assertEquals(1, picked)
-        assertEquals(6, PlayerQueue.items.size)
+        assertEquals(12, PlayerQueue.items.size)
         assertEquals(1, PlayerQueue.startIndex)
+        repeat(4) { press(Key.DirectionRight) }
+        compose.onRoot().captureRoboImage("build/tvscale/series-tv-last.png")
+        press(Key.DirectionDown) // the next season starts at its first episode
+        press(Key.DirectionCenter)
+        assertEquals(6, PlayerQueue.startIndex)
+        press(Key.DirectionUp) // back where the remote was in season 1
+        press(Key.DirectionCenter)
+        assertEquals(5, PlayerQueue.startIndex)
+    }
+
+    /** In the middle of a season: that episode is in view and is where the remote goes. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteSeriesContinues() {
+        val vm = demoViewModel()
+        val at = Watching("series:3002", "Dossier Delta", episodeId = "5", season = "1", episode = "5", positionMs = 31 * 60_000L, durationMs = 45 * 60_000L)
+        Demo.apply(vm, watching = listOf(at), openSeries = seriesDetails())
+        val press = withRemote("series-tv-going") { SeriesDetailScreen(vm, 3002) {} }
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals(4, PlayerQueue.startIndex)
+        compose.onRoot().captureRoboImage("build/tvscale/series-tv-going.png")
     }
 
     @Test

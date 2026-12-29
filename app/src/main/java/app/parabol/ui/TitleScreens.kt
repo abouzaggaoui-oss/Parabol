@@ -4,7 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,6 +45,7 @@ import app.parabol.R
 import app.parabol.data.Episode
 import app.parabol.data.MediaQuality
 import app.parabol.data.TitleInfo
+import app.parabol.data.Watching
 import app.parabol.playQueue
 import java.util.Locale
 
@@ -129,7 +142,8 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
         onFromStart = null,
         favorite = vm.isFavorite("series:$seriesId"),
         onToggleFavorite = { vm.toggleFavorite("series:$seriesId") },
-        onBack = onBack
+        onBack = onBack,
+        compact = true
     ) { edge ->
         seasons.forEach { (season, episodes) ->
             item(key = "season-$season") {
@@ -140,54 +154,101 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
                     modifier = Modifier.padding(start = edge, end = edge, top = 20.dp, bottom = 4.dp)
                 )
             }
-            items(episodes, key = { "ep-${it.id}" }) { episode ->
-                EpisodeRow(episode, episodeInfo[episode.id], pictures, Modifier.padding(horizontal = edge)) { play(episode.id) }
+            item(key = "episodes-$season") {
+                EpisodeTiles(episodes, episodeInfo, pictures, going, edge) { play(it.id) }
             }
         }
     }
 }
 
+/** Scrolls a bit further than the focused item itself, so its enlarged edge isn't cut off by the screen. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeRow(episode: Episode, info: TitleInfo?, pictures: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    val facts = listOfNotNull(info?.minutes?.takeIf { it > 0 }?.let { duration(it) }, info?.quality?.video)
-    Card(modifier.fillMaxWidth().tvClickable(cornerRadius = 12, onClick = onClick)) {
-        Row(
-            Modifier.padding(horizontal = if (pictures) 10.dp else 16.dp, vertical = if (pictures) 10.dp else 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // The size is fixed, so rows don't jump when a picture arrives.
-            if (pictures) Artwork(
-                info?.smallImage, ContentScale.Crop,
-                Modifier.padding(end = 14.dp).width(if (wide) 168.dp else 112.dp).aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(8.dp)).background(NightBg),
-                fallbackText = episode.episodeNumber
-            )
-            Text(
-                episode.episodeNumber,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(if (pictures && !wide) 24.dp else 36.dp)
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    episode.title.orEmpty(), style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                if (pictures && !wide && facts.isNotEmpty()) Text(
-                    facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                info?.plot?.let {
-                    Text(
-                        it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis
-                    )
+private fun Modifier.scrollMargin(horizontal: Dp, vertical: Dp): Modifier {
+    val x = with(LocalDensity.current) { horizontal.toPx() }
+    val y = with(LocalDensity.current) { vertical.toPx() }
+    return bringIntoViewResponder(remember(x, y) {
+        object : BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: Rect) =
+                Rect(localRect.left - x, localRect.top - y, localRect.right + x, localRect.bottom + y)
+            override suspend fun bringChildIntoView(localRect: () -> Rect?) = Unit
+        }
+    })
+}
+
+/** One season: a tile per episode, from left to right. Starts at the episode the user is at. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun EpisodeTiles(
+    episodes: List<Episode>,
+    info: Map<String, TitleInfo?>,
+    pictures: Boolean,
+    going: Watching?,
+    edge: Dp,
+    onPlay: (Episode) -> Unit
+) {
+    val current = episodes.indexOfFirst { it.id == going?.episodeId }
+    val list = rememberLazyListState(current.coerceAtLeast(0))
+    /** Where the remote was in this row; it returns there when coming from above or below. */
+    var target by rememberSaveable { mutableIntStateOf(current.coerceAtLeast(0)) }
+    val targetFocus = remember { FocusRequester() }
+    val plots = remember(episodes, info) { episodes.any { info[it.id]?.plot != null } }
+    LazyRow(
+        state = list,
+        contentPadding = PaddingValues(horizontal = edge, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .focusProperties {
+                enter = {
+                    if (list.layoutInfo.visibleItemsInfo.any { it.index == target }) targetFocus else FocusRequester.Default
                 }
             }
-            if (facts.isNotEmpty() && !(pictures && !wide)) Text(
-                facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp)
+            .focusGroup()
+    ) {
+        itemsIndexed(episodes, key = { _, it -> it.id }) { index, episode ->
+            EpisodeTile(
+                episode, info[episode.id], pictures, plots, going.takeIf { index == current },
+                Modifier.scrollMargin(edge, 24.dp).onFocusChanged { if (it.hasFocus) target = index },
+                targetFocus.takeIf { index == target }
+            ) { onPlay(episode) }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeTile(
+    episode: Episode, info: TitleInfo?, picture: Boolean, plot: Boolean, going: Watching?,
+    modifier: Modifier, focus: FocusRequester?, onClick: () -> Unit
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .width(264.dp)
+            .tvClickable(cornerRadius = 12, focusRequester = focus, onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        // Fixed sizes, so tiles are equally high and nothing jumps when a picture arrives.
+        if (picture) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surface)) {
+            Artwork(info?.smallImage, ContentScale.Crop, Modifier.fillMaxSize(), fallbackText = episode.episodeNumber)
+            if (going != null && going.progress > 0f) Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.5f))
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(going.progress).background(MaterialTheme.colorScheme.primary))
+            }
+        }
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                listOf(episode.episodeNumber, episode.title.orEmpty()).filter { it.isNotBlank() }.joinToString(". "),
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            val facts = listOfNotNull(info?.minutes?.takeIf { it > 0 }?.let { duration(it) }) + info?.quality?.labels.orEmpty()
+            Text(
+                facts.joinToString(" · "), fontSize = 13.sp, color = muted, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
+            )
+            if (plot) Text(
+                info?.plot.orEmpty(), fontSize = 14.sp, lineHeight = 19.sp, color = muted, minLines = 3, maxLines = 3,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)
             )
         }
     }
@@ -213,6 +274,8 @@ private fun TitlePage(
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
+    /** Smaller at the top, so there is room for [more]. */
+    compact: Boolean = false,
     more: androidx.compose.foundation.lazy.LazyListScope.(edge: androidx.compose.ui.unit.Dp) -> Unit = {}
 ) {
     val playFocus = rememberFirstItemFocus(ready = true)
@@ -282,7 +345,7 @@ private fun TitlePage(
             when {
                 story != null -> Text(
                     story, style = MaterialTheme.typography.bodyLarge, lineHeight = 24.sp,
-                    maxLines = if (wide) 7 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                    maxLines = if (wide && compact) 3 else if (wide) 7 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 720.dp).padding(top = 20.dp)
                 )
                 loading -> CircularProgressIndicator(Modifier.padding(top = 20.dp).size(24.dp), strokeWidth = 2.dp)
@@ -310,7 +373,7 @@ private fun TitlePage(
                     Pill(onClick = onBack, icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     Spacer(Modifier.height(if (wide) 20.dp else 14.dp))
                     if (wide) Row {
-                        poster(Modifier.width(230.dp))
+                        poster(Modifier.width(if (compact) 170.dp else 230.dp))
                         Column(Modifier.weight(1f).padding(start = 32.dp)) { facts(); details() }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
