@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.9.0
 
 - **Nieuw ontwerp**, ook in de desktopversie. De zender die je het laatst keek speelt zonder geluid achter Home, met daaronder wat er nu op je favorieten is. Verder kijken is één klik.
 - **Live tv**: de zender speelt door achter de tv-gids. Groepen staan als knoppen boven de gids; via de eerste knop open je de hele lijst met zoeken. Het gedeelde scherm met drie kolommen is vervallen.

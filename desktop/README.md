@@ -2,6 +2,13 @@
 
 De desktopversie van Parabol, gebouwd met Electron. Parabol bevat geen content: je speelt af van je eigen aanbieder (Xtream Codes API of een M3U-afspeellijst). Vanaf **v2.2.0** heeft hij dezelfde opzet en functies als de Android-app v2.2.0.
 
+## Nieuw in v2.9.0
+
+- **Nieuw ontwerp**, gelijk aan de Android-app: de zender die je het laatst keek speelt zonder geluid achter Home, met daaronder wat er nu op je favorieten is.
+- **Live tv**: de zender speelt door achter de tv-gids, met de groepen als knoppen erboven.
+- **Nieuw logo** en oranje als accentkleur in plaats van geel.
+- **Instellingen › Beeld op de achtergrond** zet het beeld achter de menu's uit.
+
 ## Nieuw in v2.8.0
 
 - **Opnemen is verwijderd**, op de computer en in de Android-app, zodat beide versies gelijk blijven. Opnames die al gemaakt zijn, blijven in de map Films/Parabol (Video's/Parabol op Windows) staan.
