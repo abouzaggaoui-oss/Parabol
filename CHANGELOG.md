@@ -1,5 +1,10 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Nieuwe instellingenpagina**: op tv staan de onderwerpen links en de instellingen rechts; op de telefoon staat alles onder elkaar. Technische gegevens zijn ingeklapt.
+- **Ondertiteling instellen**: kies onder Instellingen › Films en series met welke ondertiteling films en series beginnen, bijvoorbeeld Nederlands. Zit die taal erin, dan staat die meteen aan.
+
 ## Nieuw in v2.13.0
 
 - **Omdat je dit keek**: onder Verder kijken staan titels uit dezelfde groep als wat je het laatst keek; bij series gaan dezelfde genres voor. Dit komt in plaats van Nieuw toegevoegd en Verras me, die van Home verdwenen zijn.

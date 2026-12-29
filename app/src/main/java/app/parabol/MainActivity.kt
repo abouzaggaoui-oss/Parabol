@@ -161,17 +161,13 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
             EpgScreen(vm = vm, streamId = id)
         }
         composable("settings") {
-            ScreenScaffold(
-                title = stringResource(R.string.tab_settings),
-                onBack = { nav.popBackStack() }
-            ) {
-                SettingsScreen(
-                    vm = vm,
-                    onLogout = { nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } } },
-                    onManageGroups = { nav.navigate("groups") },
-                    onLicenses = { nav.navigate("licenses") }
-                )
-            }
+            SettingsScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+                onLogout = { nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } } },
+                onManageGroups = { nav.navigate("groups") },
+                onLicenses = { nav.navigate("licenses") }
+            )
         }
         composable("licenses") {
             ScreenScaffold(title = stringResource(R.string.settings_licenses), onBack = { nav.popBackStack() }) { LicensesScreen() }

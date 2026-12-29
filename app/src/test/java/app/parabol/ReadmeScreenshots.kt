@@ -142,7 +142,7 @@ class ReadmeScreenshots {
     @Test
     @Config(qualifiers = TV_SMALL)
     fun tvSmallSettings() = shoot("settings", "build/tvscale") {
-        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {}, onLicenses = {})
+        SettingsScreen(demoViewModel(), onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {})
     }
 
     @Test
@@ -179,6 +179,62 @@ class ReadmeScreenshots {
         compose.onRoot().captureRoboImage("build/tvscale/remote-login-end.png")
         press(Key.DirectionCenter)
         assertEquals(true, cancelled)
+    }
+
+    /** Every subject and setting is within reach, and going back to the menu keeps the subject. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteSettings() {
+        val vm = demoViewModel()
+        Demo.applyAccounts(vm)
+        val opened = mutableListOf<String>()
+        val press = withRemote("settings-accounts") {
+            SettingsScreen(vm, onBack = { opened += "back" }, onLogout = {}, onManageGroups = { opened += "groups" }, onLicenses = { opened += "licenses" })
+        }
+        fun snap(name: String) = compose.onRoot().captureRoboImage("build/tvscale/settings-$name.png")
+        press(Key.DirectionDown) // movies and series
+        press(Key.DirectionRight) // automatic
+        press(Key.DirectionRight) // Dutch
+        press(Key.DirectionCenter)
+        assertEquals("DUTCH", vm.store.subtitles)
+        snap("subtitles")
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown) // live TV
+        val before = vm.store.homeVideo
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(!before, vm.store.homeVideo)
+        snap("live")
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(false, vm.store.useHls)
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft) // the menu, still at live TV
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("groups"), opened)
+        snap("content")
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown)
+        snap("display")
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("groups", "licenses"), opened)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        snap("about")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneSettings() {
+        val vm = demoViewModel()
+        Demo.applyAccounts(vm)
+        shoot("settings-phone", "build/tvscale") { SettingsScreen(vm, onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {}) }
     }
 
     /** Without anything watched yet there is only the menu. */

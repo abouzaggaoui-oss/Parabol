@@ -40,10 +40,6 @@
     <string name="episodes">afleveringen</string>
 
     <!-- Settings -->
-    <string name="settings_account">Account</string>
-    <string name="settings_logged_in_as">Verbonden als %1$s</string>
-    <string name="settings_expires">Abonnement verloopt: %1$s</string>
-    <string name="settings_logout">Uitloggen</string>
     <string name="settings_stream_format">Live-streamformaat</string>
     <string name="settings_stream_format_hint">Wissel als live kanalen niet afspelen.</string>
     <string name="settings_refresh">Inhoud vernieuwen</string>
@@ -64,7 +60,6 @@
     <string name="cancel">Annuleren</string>
 
     <!-- Accounts -->
-    <string name="settings_accounts">Accounts</string>
     <string name="account_add">Account toevoegen</string>
     <string name="account_switch">Wissel naar dit account</string>
     <string name="account_remove">Verwijderen</string>
@@ -171,4 +166,27 @@
     <string name="picture_stretch">Uitrekken (beeld vervormt)</string>
     <string name="picture_16_9">16:9</string>
     <string name="picture_4_3">4:3</string>
+    <string name="section_accounts">Accounts</string>
+    <string name="section_accounts_hint">Wie er kijkt en via welke aanbieder</string>
+    <string name="section_titles">Films en series</string>
+    <string name="section_titles_hint">Ondertiteling</string>
+    <string name="section_live">Live tv</string>
+    <string name="section_live_hint">Beeld en ontvangst</string>
+    <string name="section_content">Inhoud en groepen</string>
+    <string name="section_content_hint">Wat je te zien krijgt</string>
+    <string name="section_display">Weergave</string>
+    <string name="section_display_hint">Grootte van de menu\'s</string>
+    <string name="subtitles_title">Ondertiteling bij het starten</string>
+    <string name="subtitles_hint">Zit deze taal in de film of aflevering, dan staat de ondertiteling meteen aan. Tijdens het kijken kun je altijd wisselen.</string>
+    <string name="subtitles_auto">Automatisch</string>
+    <string name="subtitles_dutch">Nederlands</string>
+    <string name="subtitles_english">Engels</string>
+    <string name="subtitles_off">Uit</string>
+    <string name="settings_refresh_hint">Haalt zenders, films en series opnieuw op bij je aanbieder.</string>
+    <string name="settings_refreshing">Bezig met ophalen…</string>
+    <string name="settings_details">Technische gegevens</string>
+    <string name="settings_details_hint">Handig als er iets niet werkt.</string>
+    <string name="settings_subscription_until">Abonnement tot %1$s</string>
+    <string name="switch_on">Aan</string>
+    <string name="switch_off">Uit</string>
 </resources>

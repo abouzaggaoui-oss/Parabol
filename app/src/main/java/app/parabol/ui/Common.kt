@@ -279,15 +279,3 @@ fun ErrorBox(text: String, onRetry: () -> Unit) {
         }
     }
 }
-
-
-@Composable
-fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-    )
-}
-

@@ -151,6 +151,11 @@ class Store(context: Context) {
         get() = prefs.getString("pictureSize", null)
         set(v) = prefs.edit().putString("pictureSize", v).apply()
 
+    // ---- Subtitles that movies and series start with, see SubtitleChoice (device preference) ----
+    var subtitles: String?
+        get() = prefs.getString("subtitles", null)
+        set(v) = prefs.edit().putString("subtitles", v).apply()
+
     // ---- Stream format for live TV (shared across profiles; a device/app preference) ----
     var useHls: Boolean
         get() = prefs.getBoolean("useHls", true)
