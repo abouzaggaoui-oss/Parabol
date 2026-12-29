@@ -40,10 +40,6 @@
     <string name="episodes">episodes</string>
 
     <!-- Settings -->
-    <string name="settings_account">Account</string>
-    <string name="settings_logged_in_as">Connected as %1$s</string>
-    <string name="settings_expires">Subscription expires: %1$s</string>
-    <string name="settings_logout">Log out</string>
     <string name="settings_stream_format">Live stream format</string>
     <string name="settings_stream_format_hint">Switch if live channels do not play.</string>
     <string name="settings_refresh">Refresh content</string>
@@ -64,7 +60,6 @@
     <string name="cancel">Cancel</string>
 
     <!-- Accounts -->
-    <string name="settings_accounts">Accounts</string>
     <string name="account_add">Add account</string>
     <string name="account_switch">Switch to this account</string>
     <string name="account_remove">Remove</string>
@@ -171,4 +166,28 @@
     <string name="picture_stretch">Stretch (distorts the picture)</string>
     <string name="picture_16_9">16:9</string>
     <string name="picture_4_3">4:3</string>
+    <string name="section_accounts">Accounts</string>
+    <string name="section_accounts_hint">Who is watching, and with which provider</string>
+    <string name="section_titles">Movies and series</string>
+    <string name="section_titles_hint">Subtitles</string>
+    <string name="section_live">Live TV</string>
+    <string name="section_live_hint">Picture and reception</string>
+    <string name="section_content">Content and groups</string>
+    <string name="section_content_hint">What you get to see</string>
+    <string name="section_display">Display</string>
+    <string name="section_display_hint">Size of the menus</string>
+    <string name="subtitles_title">Subtitles at the start</string>
+    <string name="subtitles_hint">When the movie or episode has this language, its subtitles are on right away. You can always change them while watching.</string>
+    <string name="subtitles_auto">Automatic</string>
+    <string name="subtitles_dutch">Dutch</string>
+    <string name="subtitles_english">English</string>
+    <string name="subtitles_off">Off</string>
+    <string name="settings_refresh_hint">Gets channels, movies and series from your provider again.</string>
+    <string name="settings_refreshing">Getting content…</string>
+    <string name="settings_details">Technical details</string>
+    <string name="settings_details_hint">Useful when something doesn\'t work.</string>
+    <string name="settings_subscription_until">Subscription until %1$s</string>
+    <string name="switch_on">On</string>
+    <string name="switch_off">Off</string>
+    <string name="watching_hold_hint">Hold OK to remove</string>
 </resources>

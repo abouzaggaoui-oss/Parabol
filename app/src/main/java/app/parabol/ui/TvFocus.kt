@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -56,7 +58,7 @@ fun Modifier.tvFocusIndicator(interactionSource: InteractionSource, cornerRadius
 
 /**
  * Clickable with a visible TV focus ring, as a single focus target. Use instead of `.clickable{}`.
- * [onLongClick] is optional (touch long-press, e.g. to toggle a favorite).
+ * [onLongClick] is optional (a long press, or holding OK on the remote, e.g. to toggle a favorite).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -73,12 +75,50 @@ fun Modifier.tvClickable(
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         // Keep the focus/press highlight inside the rounded shape (no square corners).
         .clip(RoundedCornerShape(cornerRadius.dp))
+        .holdOk(onLongClick, onClick)
         .combinedClickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             onLongClick = onLongClick,
             onClick = onClick
         )
+}
+
+private val okKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA)
+
+/**
+ * Long press with the OK button of a remote, which combinedClickable only knows from touch.
+ * Comes before the clickable and handles OK completely: held is [onLongClick], short is [onClick].
+ */
+@Composable
+fun Modifier.holdOk(onLongClick: (() -> Unit)?, onClick: () -> Unit): Modifier {
+    val down = remember { booleanArrayOf(false) } // plain memory: nothing on screen depends on it
+    if (onLongClick == null) return this
+    return onPreviewKeyEvent { event ->
+        if (event.key !in okKeys) return@onPreviewKeyEvent false
+        val repeats = event.nativeKeyEvent.repeatCount
+        when (event.type) {
+            KeyEventType.KeyDown -> if (repeats == 0) down[0] = true else if (down[0]) {
+                down[0] = false
+                onLongClick()
+            }
+            KeyEventType.KeyUp -> if (down[0]) {
+                down[0] = false
+                if (!event.nativeKeyEvent.isCanceled) onClick()
+            }
+        }
+        true
+    }
+}
+
+/** For a dialog opened by holding a button: ignores that button until it is pressed anew. */
+@Composable
+fun Modifier.ignoreHeldKey(): Modifier {
+    val fresh = remember { booleanArrayOf(false) }
+    return onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) fresh[0] = true
+        !fresh[0]
+    }
 }
 
 /** IconButton with a visible TV focus ring, sharing the button's own focus target. */

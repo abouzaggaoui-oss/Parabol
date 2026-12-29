@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.parabol.MainViewModel
@@ -72,9 +75,6 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
         }
     }
     var removing by remember { mutableStateOf<Watching?>(null) }
-    removing?.let { item ->
-        RemoveWatchingDialog(item, onDismiss = { removing = null }) { vm.removeWatching(item.key); removing = null }
-    }
     LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups, vm.watched, vm.watching) { vm.updateBecause() }
     LaunchedEffect(nowSeconds / 3600) { vm.refreshOldTitles() }
 
@@ -85,6 +85,19 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val first = rememberFirstItemFocus(ready = start != null)
     val focusOf: (String) -> FocusRequester? = { key -> first.takeIf { key == start } }
 
+    /** Counts removals: the remote then goes on to the poster that took its place. */
+    var removed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(removed) { if (removed > 0) first.requestAfterLayout() }
+    removing?.let { item ->
+        RemoveWatchingDialog(item, onDismiss = { removing = null }) {
+            val index = vm.watching.indexOfFirst { it.key == item.key }
+            opened = (vm.watching.getOrNull(index + 1) ?: vm.watching.getOrNull(index - 1))?.let { "watching:${it.key}" }
+            vm.removeWatching(item.key)
+            removing = null
+            removed++
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(NightBg)) {
         val wide = maxWidth >= 600.dp
         val edge = if (wide) WidePadding else 16.dp
@@ -93,12 +106,22 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             if (wide) TopNav(vm, MainTab.HOME, nowSeconds, onOpen) else PhoneHeader(onOpen)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 HomeStatus(vm, Modifier.padding(start = edge, end = edge, top = 14.dp))
-                RowTitle(stringResource(R.string.watching_title), Modifier.padding(start = edge, top = 20.dp, bottom = 4.dp))
+                var inRow by remember { mutableStateOf(false) }
+                Row(Modifier.padding(start = edge, end = edge, top = 20.dp, bottom = 4.dp)) {
+                    RowTitle(stringResource(R.string.watching_title), Modifier.alignByBaseline())
+                    // Only for a remote, and only while it is on this row.
+                    if (inRow && LocalInputModeManager.current.inputMode == InputMode.Keyboard) Text(
+                        stringResource(R.string.watching_hold_hint), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(start = 14.dp).alignByBaseline()
+                    )
+                }
                 if (vm.watching.isEmpty()) Text(
                     stringResource(R.string.watching_empty), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                     modifier = Modifier.padding(start = edge, end = edge, top = 4.dp, bottom = 8.dp)
                 ) else LazyRow(
+                    Modifier.onFocusChanged { inRow = it.hasFocus },
                     contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -208,13 +231,20 @@ private fun PosterTile(
 }
 
 @Composable
-private fun RemoveWatchingDialog(item: Watching, onDismiss: () -> Unit, onRemove: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.account_remove_title, TitleText.clean(item.title))) },
-    text = { Text(stringResource(R.string.watching_remove_message)) },
-    confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.account_remove)) } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-)
+private fun RemoveWatchingDialog(item: Watching, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.ignoreHeldKey(),
+        title = { Text(stringResource(R.string.account_remove_title, TitleText.clean(item.title))) },
+        text = { Text(stringResource(R.string.watching_remove_message)) },
+        confirmButton = {
+            TextButton(onClick = onRemove, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.account_remove)) }
+            LaunchedEffect(Unit) { focus.requestAfterLayout() } // in here: the dialog is laid out later than Home
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
 
 /** TV/tablet: a channel with the programme that is on now. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -230,6 +260,7 @@ internal fun NowCard(vm: MainViewModel, channel: LiveStream, nowSeconds: Long, o
             .size(194.dp, 112.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (focused) FocusFill else PillFill)
+            .holdOk({ vm.toggleFavorite("live:${channel.streamId}") }, onClick)
             .combinedClickable(
                 interactionSource = source, indication = LocalIndication.current,
                 onLongClick = { vm.toggleFavorite("live:${channel.streamId}") }, onClick = onClick

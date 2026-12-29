@@ -22,6 +22,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -32,6 +33,7 @@ import app.parabol.player.MoviePlayerView
 import app.parabol.player.PictureSize
 import app.parabol.player.PlaybackRetry
 import app.parabol.player.PlayerFactory
+import app.parabol.player.SubtitleChoice
 import app.parabol.player.streamQuality
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,6 +74,8 @@ class PlayerActivity : ComponentActivity() {
 
         val exo = PlayerFactory.create(this)
         player = exo
+        val subtitles = SubtitleChoice.of(store.subtitles)
+        subtitles.applyTo(exo)
         val startIndex = PlayerQueue.startIndex.coerceIn(queue.indices)
 
         exo.addListener(object : Player.Listener {
@@ -96,7 +100,17 @@ class PlayerActivity : ComponentActivity() {
                 ).show()
             }
 
+            /** Once per movie or episode, so a choice made while watching stays. */
+            private var subtitlesChecked = false
+
+            override fun onTracksChanged(tracks: Tracks) {
+                if (subtitlesChecked || tracks.isEmpty) return
+                subtitlesChecked = true
+                subtitles.correct(exo, tracks)
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                subtitlesChecked = false
                 titleView?.text = mediaItem?.mediaMetadata?.title ?: ""
             }
 

@@ -142,7 +142,7 @@ class ReadmeScreenshots {
     @Test
     @Config(qualifiers = TV_SMALL)
     fun tvSmallSettings() = shoot("settings", "build/tvscale") {
-        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {}, onLicenses = {})
+        SettingsScreen(demoViewModel(), onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {})
     }
 
     @Test
@@ -179,6 +179,62 @@ class ReadmeScreenshots {
         compose.onRoot().captureRoboImage("build/tvscale/remote-login-end.png")
         press(Key.DirectionCenter)
         assertEquals(true, cancelled)
+    }
+
+    /** Every subject and setting is within reach, and going back to the menu keeps the subject. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteSettings() {
+        val vm = demoViewModel()
+        Demo.applyAccounts(vm)
+        val opened = mutableListOf<String>()
+        val press = withRemote("settings-accounts") {
+            SettingsScreen(vm, onBack = { opened += "back" }, onLogout = {}, onManageGroups = { opened += "groups" }, onLicenses = { opened += "licenses" })
+        }
+        fun snap(name: String) = compose.onRoot().captureRoboImage("build/tvscale/settings-$name.png")
+        press(Key.DirectionDown) // movies and series
+        press(Key.DirectionRight) // automatic
+        press(Key.DirectionRight) // Dutch
+        press(Key.DirectionCenter)
+        assertEquals("DUTCH", vm.store.subtitles)
+        snap("subtitles")
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown) // live TV
+        val before = vm.store.homeVideo
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(!before, vm.store.homeVideo)
+        snap("live")
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(false, vm.store.useHls)
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft) // the menu, still at live TV
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("groups"), opened)
+        snap("content")
+        press(Key.DirectionLeft)
+        press(Key.DirectionDown)
+        snap("display")
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("groups", "licenses"), opened)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        snap("about")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneSettings() {
+        val vm = demoViewModel()
+        Demo.applyAccounts(vm)
+        shoot("settings-phone", "build/tvscale") { SettingsScreen(vm, onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {}) }
     }
 
     /** Without anything watched yet there is only the menu. */
@@ -272,6 +328,47 @@ class ReadmeScreenshots {
         compose.onRoot().captureRoboImage("build/tvscale/watching-tv-below.png")
         press(Key.DirectionCenter)
         assertEquals("movieDetail/" + vm.because!!.titles.first().key.removePrefix("vod:"), opened.last())
+    }
+
+    /** Holding OK asks to remove a title; letting go of the button must not answer that question. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteRemoveWatching() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        Demo.apply(vm, watching = Demo.watching)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false) // also for the dialog
+        val opened = mutableListOf<String>()
+        val press = withRemote("watching-hold") { HomeScreen(vm) { opened += it } }
+        press(Key.DirectionRight)
+        compose.onAllNodes(androidx.compose.ui.test.isRoot())[0].performKeyInput {
+            keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter)
+        }
+        settle()
+        compose.onNodeWithText("Dossier Delta verwijderen?").assertExists()
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(3, vm.watching.size)
+        // Still held while the question appears: its last repeats and the release arrive there.
+        val question = compose.onAllNodes(androidx.compose.ui.test.isRoot())[1]
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        fun send(action: Int, repeat: Int) = compose.runOnUiThread {
+            dialog.dispatchKeyEvent(android.view.KeyEvent(0, 0, action, android.view.KeyEvent.KEYCODE_DPAD_CENTER, repeat))
+        }
+        compose.onNodeWithText("Verwijderen").assertIsFocused()
+        send(android.view.KeyEvent.ACTION_DOWN, 5)
+        send(android.view.KeyEvent.ACTION_UP, 0)
+        settle()
+        assertEquals(3, vm.watching.size)
+        question.captureRoboImage("build/tvscale/watching-remove.png")
+        send(android.view.KeyEvent.ACTION_DOWN, 0)
+        send(android.view.KeyEvent.ACTION_UP, 0)
+        settle()
+        assertEquals(listOf("vod:2001", "series:3009"), vm.store.getWatching().map { it.key })
+        compose.onNodeWithContentDescription("Recherche Noord").assertIsFocused() // took its place
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter) // a short press still plays
+        settle()
+        assertEquals(PlayerActivity::class.java.name, org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity.component!!.className)
     }
 
     @Test
