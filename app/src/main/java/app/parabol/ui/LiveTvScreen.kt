@@ -88,7 +88,7 @@ import kotlin.math.roundToInt
 private val ChannelColumnWidth = 220.dp
 
 /** Accent-tinted glass: what is on now. */
-private val LiveBlock = Color(0xD95E2B3A)
+private val LiveBlock = Color(0xD95E3330)
 
 /**
  * Live TV: the channel keeps playing behind the guide.
