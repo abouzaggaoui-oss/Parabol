@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.14.0
 
 - **Nieuwe instellingenpagina**: op tv staan de onderwerpen links en de instellingen rechts; op de telefoon staat alles onder elkaar. Technische gegevens zijn ingeklapt.
 - **Ingedrukt houden met de afstandsbediening**: houd OK ingedrukt op een titel in Verder kijken om hem te verwijderen, of op een zender, film of serie om die favoriet te maken. Eerder werkte dat alleen op een aanraakscherm.
