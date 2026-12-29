@@ -154,4 +154,6 @@
     <string name="watching_episode_next">Volgende: S%1$s A%2$s</string>
     <string name="watching_remove">Verwijderen uit Verder kijken</string>
     <string name="watching_remove_message">Deze verdwijnt uit Verder kijken. Je vindt hem nog wel bij Films of Series.</string>
+    <string name="settings_licenses">Open source en licenties</string>
+    <string name="settings_licenses_hint">Parabol is vrije software (GPL-3.0). Bekijk waar de broncode staat en welke onderdelen erin zitten.</string>
 </resources>

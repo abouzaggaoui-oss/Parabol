@@ -25,6 +25,8 @@ Functies
 • Gemaakt voor de afstandsbediening van Google TV én voor touch
 • Nederlands en Engels
 
+Parabol is vrije software (GPL-3.0). De broncode staat op github.com/abouzaggaoui-oss/Parabol.
+
 Privacy: Parabol verzamelt geen gegevens en heeft geen advertenties. Je gegevens blijven op je apparaat.
 
 ## Full description (EN)
@@ -44,6 +46,8 @@ Features
 • Choose audio and subtitle tracks, including your own .srt files
 • Built for the Google TV remote and for touch
 • Dutch and English
+
+Parabol is free software (GPL-3.0). The source code is at github.com/abouzaggaoui-oss/Parabol.
 
 Privacy: Parabol collects no data and shows no ads. Your data stays on your device.
 

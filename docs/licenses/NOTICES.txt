@@ -1,0 +1,38 @@
+Parabol
+Copyright (C) 2026 abouzaggaoui-oss
+
+Parabol is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It comes with ABSOLUTELY NO WARRANTY. The full license is below.
+
+Source code: https://github.com/abouzaggaoui-oss/Parabol
+
+The name Parabol and its logo are not covered by this license.
+
+
+COMPONENTS IN THE ANDROID APP
+
+GNU General Public License 3.0
+- Media3 FFmpeg decoder 1.5.0+1, by the Jellyfin project, with FFmpeg
+  https://github.com/jellyfin/jellyfin-androidx-media
+  https://ffmpeg.org
+
+Apache License 2.0
+- AndroidX, Jetpack Compose and Media3 (ExoPlayer), The Android Open Source Project
+- Kotlin and kotlinx.coroutines, JetBrains s.r.o. and contributors
+- Retrofit, OkHttp and Okio, Square, Inc.
+- Gson, Guava and Accompanist, Google LLC
+- Coil, Coil Contributors
+
+SIL Open Font License 1.1
+- Instrument Sans, The Instrument Sans Project Authors
+
+
+EXTRA COMPONENTS IN THE WINDOWS APP
+
+- Electron (MIT), with Chromium; their licenses come with the program
+- FFmpeg, through ffmpeg-static (GPL 3.0 or later)
+- hls.js and mpegts.js (Apache License 2.0)
+
+
+VIDEOS OF THE DEMO ACCOUNT
+
+Open movies by the Blender Foundation, www.blender.org, used under Creative Commons Attribution. They are streamed, not included in the app.

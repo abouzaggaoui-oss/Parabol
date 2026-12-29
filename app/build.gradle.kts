@@ -63,6 +63,8 @@ android {
             }
         }
     }
+    // The license texts, shown under Settings > About Parabol.
+    sourceSets["main"].assets.srcDir("../docs/licenses")
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

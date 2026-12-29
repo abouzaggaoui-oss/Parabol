@@ -33,8 +33,12 @@ Op de [releasepagina](https://github.com/abouzaggaoui-oss/Parabol/releases):
 
 Log in met server-URL `demo`, gebruikersnaam `demo` en wachtwoord `demo`. Je ziet verzonnen zenders en een tv-gids; de video's zijn de open films van de [Blender Foundation](https://www.blender.org) (CC BY 3.0).
 
+## Licentie
+
+Parabol is vrije software onder de [GNU General Public License v3.0](LICENSE). De naam Parabol en het logo vallen daar niet onder. De gebruikte onderdelen en hun licenties staan in [NOTICES](docs/licenses/NOTICES.txt) en in de app onder Instellingen › Over Parabol.
+
 ## Meer
 
 [Wijzigingen](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Desktopversie](desktop/README.md)
 
-Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop). Lettertype: [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License).
+Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop).

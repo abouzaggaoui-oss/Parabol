@@ -4,7 +4,7 @@
   "description": "Parabol media player for Windows",
   "main": "main.js",
   "author": "Parabol",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
     "start": "electron .",

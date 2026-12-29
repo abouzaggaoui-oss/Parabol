@@ -131,7 +131,7 @@ class ReadmeScreenshots {
     @Test
     @Config(qualifiers = TV_SMALL)
     fun tvSmallSettings() = shoot("settings", "build/tvscale") {
-        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {})
+        SettingsScreen(demoViewModel(), onLogout = {}, onManageGroups = {}, onLicenses = {})
     }
 
     @Test
@@ -220,6 +220,16 @@ class ReadmeScreenshots {
         vm.store.homeVideo = false
         vm.lastLiveGroupId = "1"
         withRemote("guide-calm") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteLicenses() {
+        val press = withRemote("licenses") { app.parabol.ui.LicensesScreen() }
+        compose.onNodeWithText("Source code: https://github.com/abouzaggaoui-oss/Parabol").assertExists()
+        repeat(12) { press(Key.DirectionDown) }
+        compose.onNodeWithText("GNU GENERAL PUBLIC LICENSE", substring = true).assertExists()
+        compose.onRoot().captureRoboImage("build/tvscale/licenses-down.png")
     }
 
     // ---- Continue watching ----

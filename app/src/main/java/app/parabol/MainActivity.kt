@@ -163,9 +163,13 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
                 SettingsScreen(
                     vm = vm,
                     onLogout = { nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } } },
-                    onManageGroups = { nav.navigate("groups") }
+                    onManageGroups = { nav.navigate("groups") },
+                    onLicenses = { nav.navigate("licenses") }
                 )
             }
+        }
+        composable("licenses") {
+            ScreenScaffold(title = stringResource(R.string.settings_licenses), onBack = { nav.popBackStack() }) { LicensesScreen() }
         }
         composable("groups") {
             GroupsManagerScreen(vm = vm, onBack = { nav.popBackStack() })

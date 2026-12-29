@@ -154,4 +154,6 @@
     <string name="watching_episode_next">Next: S%1$s E%2$s</string>
     <string name="watching_remove">Remove from Continue watching</string>
     <string name="watching_remove_message">It disappears from Continue watching. You can still find it under Movies or Series.</string>
+    <string name="settings_licenses">Open source and licenses</string>
+    <string name="settings_licenses_hint">Parabol is free software (GPL-3.0). See the source code address and the components used.</string>
 </resources>
