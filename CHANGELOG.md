@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.11.0
 
 - **Eerst lezen, dan kijken**: een film opent nu een eigen pagina met het verhaal, jaar, duur, score, spelers en de kwaliteit van beeld en geluid. Daarna kies je Afspelen, Verder kijken of Vanaf het begin. Series hebben dezelfde pagina, met per seizoen een rij tegels: van elke aflevering een beeld, de duur, de kwaliteit en waar het over gaat. Wat er staat, hangt af van je aanbieder.
 - **Kwaliteit in beeld**: bij live tv toont de balk onderin ook beeld en geluid, zoals Full HD en Dolby Digital 5.1. Bij films en series staat dat bovenin de speler.
