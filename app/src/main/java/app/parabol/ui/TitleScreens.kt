@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
@@ -45,8 +46,10 @@ import app.parabol.R
 import app.parabol.data.Episode
 import app.parabol.data.MediaQuality
 import app.parabol.data.TitleInfo
+import app.parabol.data.TitleText
 import app.parabol.data.Watching
 import app.parabol.playQueue
+import app.parabol.player.QualityProbe
 import java.util.Locale
 
 /** Small labels such as "Full HD" and "Dolby Digital 5.1". */
@@ -65,9 +68,29 @@ private fun QualityLabel(text: String) = Text(
         .padding(horizontal = 7.dp, vertical = 2.dp)
 )
 
-/** What a movie is about, before it starts playing. */
+/** Picture and sound of a file: [listed] by the provider, or else read from the file itself. */
+private class FileQuality(val quality: MediaQuality?, val reading: Boolean, val stop: () -> Unit)
+
 @Composable
-fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onBack: () -> Unit) {
+private fun rememberFileQuality(vm: MainViewModel, url: String?, listed: MediaQuality?, loading: Boolean): FileQuality {
+    val context = LocalContext.current
+    val inScreenshot = LocalLiveVideoPlaceholder.current != null
+    val probe = remember { QualityProbe() }
+    var read by remember(url) { mutableStateOf<MediaQuality?>(null) }
+    // Both have to be known; some providers list only the picture.
+    val complete = listed?.video != null && listed.audio != null
+    val wanted = !loading && !complete && !url.isNullOrBlank() && !inScreenshot && vm.connectionFree()
+    var reading by remember(url, wanted) { mutableStateOf(wanted) }
+    LaunchedEffect(url, wanted) {
+        if (wanted) { read = probe.read(context, url!!); reading = false }
+    }
+    DisposableEffect(Unit) { onDispose { probe.stop() } }
+    return FileQuality(read ?: listed, reading, probe::stop)
+}
+
+/** What a movie is about, before it starts playing. [onAnother] is there for a movie picked at random. */
+@Composable
+fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onAnother: (() -> Unit)? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val movie = remember(vm.vodStreams, streamId) { vm.vodStreams.firstOrNull { it.streamId == streamId } }
     LaunchedEffect(streamId, movie != null) { if (movie != null) vm.loadMovieInfo(streamId) }
@@ -76,14 +99,18 @@ fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onBack: () -> Unit) {
     // Until this movie is loaded, don't show what belonged to the previous one.
     val info = vm.movieInfo.takeIf { vm.movieInfoId == streamId }
     val started = vm.watching.firstOrNull { it.key == "vod:$streamId" }?.takeIf { it.positionMs > 0 }
+    val item = remember(movie) { vm.movieItem(movie.streamId, movie.name, movie.streamIcon, movie.containerExtension) }
+    val file = rememberFileQuality(vm, item.url, info?.quality, vm.movieInfoLoading || vm.movieInfoId != streamId)
     val play = { fromStart: Boolean ->
-        playQueue(context, listOf(vm.movieItem(movie.streamId, movie.name, movie.streamIcon, movie.containerExtension)), 0, fromStart)
+        file.stop()
+        playQueue(context, listOf(item), 0, fromStart)
     }
     TitlePage(
-        title = movie.name,
+        title = TitleText.clean(movie.name),
         image = movie.streamIcon,
         info = info ?: TitleInfo(score = movie.rating?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }),
-        quality = info?.quality,
+        quality = file.quality,
+        readingQuality = file.reading,
         loading = vm.movieInfoLoading,
         playText = when {
             started == null -> stringResource(R.string.title_play)
@@ -95,12 +122,13 @@ fun MovieDetailScreen(vm: MainViewModel, streamId: Int, onBack: () -> Unit) {
         onFromStart = if (started != null) ({ play(true) }) else null,
         favorite = vm.isFavorite("vod:$streamId"),
         onToggleFavorite = { vm.toggleFavorite("vod:$streamId") },
+        onAnother = onAnother,
         onBack = onBack
     )
 }
 
 @Composable
-fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
+fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onAnother: (() -> Unit)? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(seriesId) { vm.loadSeriesInfo(seriesId) }
 
@@ -126,15 +154,20 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
     val nextNumber = seasons.firstNotNullOfOrNull { (season, list) ->
         list.firstOrNull { it.id == nextId }?.let { season to it.episodeNumber }
     }
+    val queue = remember(response, listed) { vm.episodeItems(seriesId) }
+    val file = rememberFileQuality(
+        vm, queue.firstOrNull { it.watching?.episodeId == nextId }?.url, episodeInfo[nextId]?.quality, loading = false
+    )
     val play = { id: String? ->
-        val queue = vm.episodeItems(seriesId)
+        file.stop()
         playQueue(context, queue, queue.indexOfFirst { it.watching?.episodeId == id })
     }
     TitlePage(
-        title = listed?.name ?: response.info?.name.orEmpty(),
+        title = TitleText.clean(listed?.name ?: response.info?.name.orEmpty()),
         image = listed?.cover ?: response.info?.cover,
         info = (info ?: TitleInfo()).let { it.copy(plot = it.plot ?: listed?.plot) },
-        quality = episodeInfo[nextId]?.quality,
+        quality = file.quality,
+        readingQuality = file.reading,
         loading = false,
         playText = stringResource(if (going != null) R.string.home_continue else R.string.title_play) +
             nextNumber?.let { " · " + stringResource(R.string.watching_episode, it.first, it.second) }.orEmpty(),
@@ -142,6 +175,7 @@ fun SeriesDetailScreen(vm: MainViewModel, seriesId: Int, onBack: () -> Unit) {
         onFromStart = null,
         favorite = vm.isFavorite("series:$seriesId"),
         onToggleFavorite = { vm.toggleFavorite("series:$seriesId") },
+        onAnother = onAnother,
         onBack = onBack,
         compact = true
     ) { edge ->
@@ -267,12 +301,14 @@ private fun TitlePage(
     image: String?,
     info: TitleInfo,
     quality: MediaQuality?,
+    readingQuality: Boolean,
     loading: Boolean,
     playText: String,
     onPlay: (() -> Unit)?,
     onFromStart: (() -> Unit)?,
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onAnother: (() -> Unit)?,
     onBack: () -> Unit,
     /** Smaller at the top, so there is room for [more]. */
     compact: Boolean = false,
@@ -322,7 +358,7 @@ private fun TitlePage(
                 }
                 quality?.labels.orEmpty().forEach { QualityLabel(it) }
                 if (quality == null && !loading) Text(
-                    stringResource(R.string.title_quality_unknown), fontSize = 14.sp,
+                    stringResource(if (readingQuality) R.string.title_quality_reading else R.string.title_quality_unknown), fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -333,6 +369,10 @@ private fun TitlePage(
                 if (onPlay != null) Pill(onClick = onPlay, text = playText, icon = Icons.Default.PlayArrow, primary = true, focusRequester = playFocus)
                 if (onFromStart != null) Pill(
                     onClick = onFromStart, text = stringResource(R.string.home_from_start), icon = Icons.Default.Replay,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                if (onAnother != null) Pill(
+                    onClick = onAnother, text = stringResource(R.string.surprise_another), icon = Icons.Default.Casino,
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
                 Pill(

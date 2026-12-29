@@ -3,18 +3,15 @@ package app.parabol
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -23,10 +20,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.parabol.data.ContinueWatching
@@ -39,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Full-screen player for movies, series episodes and catch-up programmes:
- * seek bar, title bar with subtitle upload, resume-where-you-left-off, and episodes queued
+ * seek bar, title bar with picture and sound, resume-where-you-left-off, and episodes queued
  * as a playlist. Live TV is played inside the Live TV screen instead.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -52,11 +49,6 @@ class PlayerActivity : ComponentActivity() {
 
     private val store by lazy { Store(this) }
     private val positions by lazy { getSharedPreferences("parabol_positions", MODE_PRIVATE) }
-
-    private val subtitlePicker =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) applyExternalSubtitle(uri)
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +75,10 @@ class PlayerActivity : ComponentActivity() {
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (PlayerFactory.recoverAudio(exo, error)) return
-                val wait = retry.delayFor(error.errorCode, exo.currentPosition)
+                val wait = retry.delayFor(
+                    error.errorCode, exo.currentPosition,
+                    (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                )
                 if (wait != null) {
                     lifecycleScope.launch {
                         delay(wait)
@@ -149,7 +144,7 @@ class PlayerActivity : ComponentActivity() {
         exo.prepare()
         exo.playWhenReady = true
 
-        // Top bar: title + subtitle upload, shown together with the player controls.
+        // Top bar: title, picture and sound, shown together with the player controls.
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -176,10 +171,6 @@ class PlayerActivity : ComponentActivity() {
             override fun onEvents(player: Player, events: Player.Events) {
                 quality.text = exo.streamQuality()?.labels.orEmpty().joinToString("  ·  ")
             }
-        })
-        topBar.addView(Button(this).apply {
-            text = getString(R.string.load_subtitles)
-            setOnClickListener { subtitlePicker.launch(arrayOf("*/*")) }
         })
         root.addView(
             topBar,
@@ -232,48 +223,6 @@ class PlayerActivity : ComponentActivity() {
         val next = PlayerQueue.items.getOrNull(index + 1)?.watching
         val stopped = item.copy(positionMs = exo.currentPosition, durationMs = duration)
         store.setWatching(ContinueWatching.stopped(store.getWatching(), stopped, next))
-    }
-
-    /** Attaches a user-picked SRT/VTT file to the current item, keeping position. */
-    private fun applyExternalSubtitle(uri: Uri) {
-        val exo = player ?: return
-        val current = exo.currentMediaItem ?: return
-        val index = exo.currentMediaItemIndex
-        val position = exo.currentPosition
-
-        val name = queryDisplayName(uri).lowercase()
-        val mime = when {
-            name.endsWith(".vtt") -> MimeTypes.TEXT_VTT
-            name.endsWith(".ssa") || name.endsWith(".ass") -> MimeTypes.TEXT_SSA
-            name.endsWith(".ttml") || name.endsWith(".xml") -> MimeTypes.APPLICATION_TTML
-            else -> MimeTypes.APPLICATION_SUBRIP // .srt and unknown
-        }
-
-        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri)
-            .setMimeType(mime)
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-            .setLabel("Extern")
-            .build()
-
-        val updated = current.buildUpon()
-            .setSubtitleConfigurations(listOf(subtitle))
-            .build()
-
-        exo.replaceMediaItem(index, updated)
-        exo.seekTo(index, position)
-        exo.play()
-        Toast.makeText(this, getString(R.string.subtitles_loaded), Toast.LENGTH_SHORT).show()
-    }
-
-    private fun queryDisplayName(uri: Uri): String {
-        return try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) ?: "" else ""
-                } ?: ""
-        } catch (e: Exception) {
-            uri.lastPathSegment ?: ""
-        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

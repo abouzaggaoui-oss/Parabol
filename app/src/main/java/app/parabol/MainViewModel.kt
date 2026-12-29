@@ -441,9 +441,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun seriesInCategory(categoryId: String): List<SeriesStream> =
         seriesList.filter { it.categoryId == categoryId }
 
-    // ---- Start channel (Home, background of Live TV) ----
+    // ---- Start channel (background of Live TV) ----
 
-    /** The channel Home opens with, see [HomeStart.session]. */
+    /** The channel Live TV opens with, see [HomeStart.session]. */
     fun startSession(): LiveSession? {
         val last = store.getLastChannel()
         return HomeStart.session(
@@ -452,7 +452,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    val hasWatchedChannel: Boolean get() = store.getLastChannel() != null
+    /** Reading a file for its quality takes a connection, which someone else in the house may need. */
+    fun connectionFree(): Boolean = userInfo?.let { HomeStart.connectionFree(it) } ?: true
+
+    // ---- Surprise me ----
+
+    private val surprised = ArrayDeque<Int>()
+
+    /** A random movie (or series) from the groups that are shown, or null when there are none. */
+    fun surprise(movies: Boolean): Int? {
+        fun groups(type: String, all: List<Category>) =
+            visibleCategories(type, all).filterNot { Surprise.isAdult(it.categoryName) }.mapTo(HashSet()) { it.categoryId }
+        val id = if (movies) {
+            val shown = groups("vod", vodCategories)
+            Surprise.pick(vodStreams.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.streamId }, { it.rating?.toDoubleOrNull() }, surprised)?.streamId
+        } else {
+            val shown = groups("series", seriesCategories)
+            Surprise.pick(seriesList.filter { it.categoryId in shown && !Surprise.isAdult(it.name) }, { it.seriesId }, { it.rating?.toDoubleOrNull() }, surprised)?.seriesId
+        }
+        if (id != null) { surprised.addLast(id); if (surprised.size > 30) surprised.removeFirst() }
+        return id
+    }
 
     /**
      * Whether a channel may start playing by itself behind the menus: switched on in Settings,

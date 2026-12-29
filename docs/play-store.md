@@ -22,7 +22,7 @@ Functies
 • Groepen kiezen per land of per groep
 • Terugkijken, als je aanbieder dat ondersteunt
 • Meerdere accounts, Xtream of M3U-afspeellijst (met XMLTV-tv-gids)
-• Audiospoor en ondertiteling kiezen, ook eigen .srt-bestanden
+• Audiospoor en ondertiteling kiezen
 • Gemaakt voor de afstandsbediening van Google TV én voor touch
 • Nederlands en Engels
 
@@ -45,7 +45,7 @@ Features
 • Choose groups per country or per group
 • Catch-up, if your provider supports it
 • Multiple accounts, Xtream or M3U playlist (with XMLTV guide)
-• Choose audio and subtitle tracks, including your own .srt files
+• Choose audio and subtitle tracks
 • Built for the Google TV remote and for touch
 • Dutch and English
 

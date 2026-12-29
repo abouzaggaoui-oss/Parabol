@@ -58,8 +58,6 @@
 
     <!-- Player extras -->
     <string name="live_badge">LIVE</string>
-    <string name="load_subtitles">Subtitles (SRT/VTT)</string>
-    <string name="subtitles_loaded">Subtitles loaded</string>
 
     <!-- Catch-up -->
     <string name="catchup_watch">Watch back</string>
@@ -129,14 +127,10 @@
     <!-- Redesign "Beeld" -->
     <string name="tab_home">Home</string>
     <string name="home_continue">Continue watching</string>
-    <string name="home_watch">Watch</string>
     <string name="home_from_start">From the start</string>
-    <string name="home_now_favorites">On now: your favorites</string>
-    <string name="home_now_in_group">On now in %1$s</string>
-    <string name="home_next">Next: %1$s</string>
     <string name="until_time">until %1$s</string>
     <string name="settings_home_video">Video in the background</string>
-    <string name="settings_home_video_hint">Play your last channel without sound behind Home and Live TV. Not over mobile data, and not when all connections of your subscription are in use.</string>
+    <string name="settings_home_video_hint">Play your last channel without sound behind the Live TV guide. Not over mobile data, and not when all connections of your subscription are in use.</string>
     <string name="epg_later">Later</string>
     <!-- Search -->
     <string name="search_open">Search</string>
@@ -148,7 +142,7 @@
     <string name="search_hint_typing">Type the name of a channel, movie or series.</string>
     <string name="search_nothing">Nothing found for “%1$s”.</string>
     <!-- Continue watching -->
-    <string name="watching_title">Continue watching: movies and series</string>
+    <string name="watching_title">Continue watching</string>
     <string name="watching_minutes_left">%1$d min left</string>
     <string name="watching_episode">S%1$s E%2$s</string>
     <string name="watching_episode_next">Next: S%1$s E%2$s</string>
@@ -167,4 +161,10 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d h %2$d min</string>
     <string name="search_hint_remote">Press the microphone button on your remote and say what you are looking for, or type it.</string>
+    <string name="title_quality_reading">Reading picture and sound…</string>
+    <string name="surprise_title">Can\'t choose?</string>
+    <string name="surprise_movie">Surprise me with a movie</string>
+    <string name="surprise_series">Surprise me with a series</string>
+    <string name="surprise_another">Something else</string>
+    <string name="watching_empty">Movies and series you start will appear here, so you can go on where you stopped.</string>
 </resources>

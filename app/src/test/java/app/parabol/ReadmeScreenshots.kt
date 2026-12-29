@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -180,23 +181,40 @@ class ReadmeScreenshots {
         assertEquals(true, cancelled)
     }
 
+    /** Without anything to go on with, the remote starts on the surprise buttons. */
     @Test
     @Config(qualifiers = TV)
     fun remoteHome() {
-        val vm = demoViewModel()
         val opened = mutableListOf<String>()
-        val press = withRemote("remote-home") { HomeScreen(vm) { opened += it } }
-        press(Key.DirectionCenter) // starts on the main button
-        assertEquals(listOf("live"), opened)
-        assertEquals("Lumen 1", vm.resumeLiveSession!!.run { channels[index].name })
-        press(Key.DirectionDown)
+        val press = withRemote("remote-home") { HomeScreen(demoViewModel(), { opened += "random $it" }) { opened += it } }
+        press(Key.DirectionCenter)
         press(Key.DirectionRight)
-        compose.onRoot().captureRoboImage("build/tvscale/remote-home-row.png")
         press(Key.DirectionCenter)
-        assertEquals("Lumen 3", vm.resumeLiveSession!!.run { channels[index].name })
-        repeat(3) { press(Key.DirectionUp) }
+        press(Key.DirectionUp)
         press(Key.DirectionCenter)
-        assertEquals(3, opened.size)
+        assertEquals(listOf("random true", "random false"), opened.take(2))
+        assertEquals(3, opened.size) // the menu at the top
+    }
+
+    @Test
+    fun surpriseSkipsHiddenAndAdultGroups() {
+        val vm = demoViewModel()
+        repeat(40) { assertEquals(true, vm.surprise(true) in 2000..2017); assertEquals(true, vm.surprise(false) in 3000..3015) }
+        Demo.apply(vm, hidden = setOf("vod:m1"))
+        assertEquals(null, vm.surprise(true))
+    }
+
+    /** A random title can be swapped for another one from its own page. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteSurpriseAgain() {
+        val vm = demoViewModel()
+        Demo.apply(vm, movie = 2005 to movieDetails)
+        var again = 0
+        val press = withRemote("movie-random") { MovieDetailScreen(vm, 2005, onAnother = { again++ }) {} }
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(1, again)
     }
 
     @Test
@@ -251,9 +269,7 @@ class ReadmeScreenshots {
         Demo.apply(vm, watching = Demo.watching)
         val opened = mutableListOf<String>()
         val press = withRemote("watching-tv") { HomeScreen(vm) { opened += it } }
-        press(Key.DirectionDown)
-        compose.onRoot().captureRoboImage("build/tvscale/watching-tv-row.png")
-        press(Key.DirectionRight)
+        press(Key.DirectionRight) // starts on the first poster
         press(Key.DirectionCenter) // the series can't be loaded here, so its own screen opens
         settle()
         assertEquals(listOf("seriesDetail/3002"), opened)
@@ -274,11 +290,11 @@ class ReadmeScreenshots {
         vm.store.activeProfileId = "demo"
         Demo.apply(vm, watching = Demo.watching)
         shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
-        compose.onNodeWithText("Stad van Glas").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Stad van Glas").performTouchInput { longClick() }
         settle()
         compose.onNodeWithText("Verwijderen").performClick()
         settle()
-        compose.onAllNodesWithText("Stad van Glas").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(0)
         assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
     }
 

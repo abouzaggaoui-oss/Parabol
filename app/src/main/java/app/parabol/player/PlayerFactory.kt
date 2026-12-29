@@ -2,7 +2,7 @@ package app.parabol.player
 
 import android.content.Context
 import android.os.Handler
-import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
@@ -17,9 +17,9 @@ import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import app.parabol.R
 
 /** Creates ExoPlayer instances with the network settings Xtream providers need. */
@@ -45,15 +45,15 @@ object PlayerFactory {
         // phones and TV boxes can't decode. The FFmpeg extension decodes those in software when
         // the device can't. Decoder fallback tries another (e.g. software) video decoder when the
         // first one fails to start.
-        val renderers = RenderersWithStereo(context)
+        val output = AudioOutput(stereoOnly)
+        val renderers = RenderersWithStereo(context, output)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
 
         return ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .setTrackSelector(DefaultTrackSelector(context))
             .build()
-            .also { useAudioOutput(it, stereoOnly) }
+            .also { outputs[it] = output }
     }
 
     /**
@@ -64,32 +64,34 @@ object PlayerFactory {
     fun recoverAudio(player: ExoPlayer, error: PlaybackException): Boolean {
         val refused = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
-        if (!refused || usesStereo(player)) return false
+        val output = outputs[player]
+        if (!refused || output == null || output.stereo) return false
         stereoOnly = true
-        useAudioOutput(player, stereo = true)
-        player.prepare() // keeps the position
+        output.stereo = true
+        player.prepare() // keeps the position, and chooses the sound track again
         return true
     }
 
-    private fun audioRenderers(player: ExoPlayer) =
-        (0 until player.rendererCount).filter { player.getRendererType(it) == C.TRACK_TYPE_AUDIO }
+    /** Which of its two audio outputs a player uses. */
+    internal class AudioOutput(@Volatile var stereo: Boolean)
 
-    /** The first half of the audio renderers is the normal output, the second half plain stereo. */
-    private fun useAudioOutput(player: ExoPlayer, stereo: Boolean) {
-        val selector = player.trackSelector as DefaultTrackSelector
-        val audio = audioRenderers(player)
-        val parameters = selector.buildUponParameters()
-        audio.forEachIndexed { i, renderer ->
-            parameters.setRendererDisabled(renderer, (i >= audio.size / 2) != stereo)
-        }
-        selector.setParameters(parameters)
+    private val outputs = java.util.WeakHashMap<ExoPlayer, AudioOutput>()
+
+    internal fun usesStereo(player: ExoPlayer): Boolean = outputs[player]?.stereo == true
+
+    /**
+     * Says it can't play anything while the other output is in use. ExoPlayer gives a sound track
+     * to the first renderer that can play it, even when that renderer is switched off, and the
+     * film then goes on without sound. So the renderers have to say no themselves.
+     */
+    private class SwitchedSink(sink: AudioSink, private val active: () -> Boolean) : ForwardingAudioSink(sink) {
+        override fun supportsFormat(format: Format) = active() && super.supportsFormat(format)
+        override fun getFormatSupport(format: Format) =
+            if (active()) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
     }
 
-    internal fun usesStereo(player: ExoPlayer): Boolean =
-        (player.trackSelector as DefaultTrackSelector).parameters.getRendererDisabled(audioRenderers(player).first())
-
     /** Adds every audio renderer a second time, with an output that only gets decoded stereo. */
-    private class RenderersWithStereo(context: Context) : DefaultRenderersFactory(context) {
+    private class RenderersWithStereo(context: Context, private val output: AudioOutput) : DefaultRenderersFactory(context) {
         override fun buildAudioRenderers(
             context: Context,
             extensionRendererMode: Int,
@@ -100,7 +102,11 @@ object PlayerFactory {
             eventListener: AudioRendererEventListener,
             out: ArrayList<Renderer>
         ) {
-            for (sink in listOf(audioSink, stereoSink())) {
+            val sinks = listOf(
+                SwitchedSink(audioSink) { !output.stereo },
+                SwitchedSink(stereoSink()) { output.stereo }
+            )
+            for (sink in sinks) {
                 super.buildAudioRenderers(
                     context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
                     sink, eventHandler, eventListener, out

@@ -1,5 +1,14 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Geluid bij films hersteld**: weigerde een tv het geluid, dan speelde de film in v2.11.0 verder zonder geluid in plaats van in stereo.
+- **Kwaliteit vóór het afspelen**: geeft je aanbieder de kwaliteit niet door, dan leest Parabol die nu uit het begin van de film of aflevering.
+- **Nieuwe Home**: er speelt geen zender meer. Verder kijken toont grotere posters zonder titel. Weet je niet wat je wilt kijken, dan kiest Verras me een film of serie. Verborgen groepen en groepen voor volwassenen doen niet mee.
+- **Rustigere titels**: op Home en de film- en seriepagina staan toevoegingen als "NL |" en "4K HDR10+" niet meer in de titel.
+- De knop om zelf ondertiteling te laden is weg. Ondertiteling die in de film zit, kun je nog steeds kiezen.
+- Weigert je aanbieder een film omdat er nog een verbinding open is, dan probeert Parabol het vanzelf opnieuw.
+
 ## Nieuw in v2.11.0
 
 - **Eerst lezen, dan kijken**: een film opent nu een eigen pagina met het verhaal, jaar, duur, score, spelers en de kwaliteit van beeld en geluid. Daarna kies je Afspelen, Verder kijken of Vanaf het begin. Series hebben dezelfde pagina, met per seizoen een rij tegels: van elke aflevering een beeld, de duur, de kwaliteit en waar het over gaat. Wat er staat, hangt af van je aanbieder.
