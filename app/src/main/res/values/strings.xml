@@ -198,4 +198,10 @@
     <string name="row_saved">Saved videos</string>
     <string name="saved_add_hint">Hold OK to save</string>
     <string name="saved_remove_hint">Saved. Hold OK to remove</string>
+    <string name="group_dutch">Dutch</string>
+    <string name="group_sport">Sports</string>
+    <string name="group_ppv">PPV</string>
+    <string name="group_arabic">Arabic</string>
+    <string name="own_groups">Calm channel groups</string>
+    <string name="own_groups_hint">Only Dutch, Sports, PPV and Arabic (Morocco and Mecca), with every channel listed once. Switch off to see all groups of your provider.</string>
 </resources>

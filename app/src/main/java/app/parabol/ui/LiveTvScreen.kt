@@ -124,6 +124,8 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     var bannerTick by remember { mutableIntStateOf(0) }
     var exo by remember { mutableStateOf<ExoPlayer?>(null) }
     val tsFallbackTried = remember { mutableSetOf<String>() }
+    /** Other qualities of the current channel that were tried because it didn't play. */
+    val versionsTried = remember { mutableSetOf<Int>() }
     val videoPlaceholder = LocalLiveVideoPlaceholder.current
     val qualityPlaceholder = LocalLiveQualityPlaceholder.current
 
@@ -134,13 +136,14 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     val channelListState = rememberLazyListState()
 
     // ---- Data ----
-    val groups = remember(vm.liveCategories, vm.hiddenGroups) { vm.filterLiveCategories("") }
+    val lineup = vm.lineup
+    val groups = lineup.groups
     // distinctBy: some providers list a channel twice, and list keys must be unique.
-    val channelsByGroup = remember(vm.liveStreams) {
-        vm.liveStreams.groupBy { it.categoryId }.mapValues { (_, v) -> v.distinctBy { it.streamId } }
+    val channelsByGroup = remember(lineup) {
+        lineup.channels.groupBy { it.categoryId }.mapValues { (_, v) -> v.distinctBy { it.streamId } }
     }
     val counts = remember(channelsByGroup) { channelsByGroup.mapValues { it.value.size } }
-    val favorites = remember(vm.liveStreams, vm.favorites) { vm.favoriteChannels.distinctBy { it.streamId } }
+    val favorites = remember(vm.liveStreams, vm.favorites) { vm.favoriteChannels }
     val groupChannels = when (selectedGroupId) {
         null -> emptyList()
         FAVORITES_GROUP -> favorites
@@ -169,6 +172,16 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
                     player.play()
                     return
                 }
+                // The same channel in another quality, but not all of them: a wrong password fails everywhere.
+                val other = session?.takeIf { !muted && versionsTried.size < 3 }
+                    ?.let { vm.lineup.alternatives[it.channels[it.index].streamId] }?.firstOrNull { it !in versionsTried }
+                if (other != null) {
+                    versionsTried += other
+                    player.setMediaItem(MediaItem.fromUri(vm.liveUrl(other)))
+                    player.prepare()
+                    player.play()
+                    return
+                }
                 // A preview that doesn't work isn't worth a message: the user didn't ask for it.
                 if (muted) session = null
                 else Toast.makeText(context, context.getString(R.string.player_error), Toast.LENGTH_LONG).show()
@@ -182,6 +195,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         val i = ((index % list.size) + list.size) % list.size // wrap around when zapping
         val channel = list[i]
         session = LiveSession(selectedGroupId, list, i)
+        versionsTried.clear()
         muted = silent
         if (!silent) vm.store.setLastChannel(selectedGroupId, channel.streamId)
         if (videoPlaceholder == null) {
@@ -251,6 +265,8 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     LaunchedEffect(groups, favorites.isNotEmpty()) {
         if (selectedGroupId == null) {
             selectedGroupId = if (favorites.isNotEmpty()) FAVORITES_GROUP else groups.firstOrNull()?.categoryId
+        } else if (groups.isNotEmpty() && selectedGroupId != FAVORITES_GROUP && groups.none { it.categoryId == selectedGroupId }) {
+            selectedGroupId = groups.first().categoryId // hidden since, or the other set of groups was chosen
         }
     }
 

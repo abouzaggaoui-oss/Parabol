@@ -198,4 +198,10 @@
     <string name="row_saved">Opgeslagen video\'s</string>
     <string name="saved_add_hint">Houd OK ingedrukt om op te slaan</string>
     <string name="saved_remove_hint">Opgeslagen. Houd OK ingedrukt om te verwijderen</string>
+    <string name="group_dutch">Nederlands</string>
+    <string name="group_sport">Sport</string>
+    <string name="group_ppv">PPV</string>
+    <string name="group_arabic">Arabisch</string>
+    <string name="own_groups">Rustige zendergroepen</string>
+    <string name="own_groups_hint">Alleen Nederlands, Sport, PPV en Arabisch (Marokko en Mekka), met elke zender één keer. Zet dit uit om alle groepen van je aanbieder te zien.</string>
 </resources>

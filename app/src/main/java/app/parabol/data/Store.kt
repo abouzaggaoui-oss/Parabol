@@ -166,6 +166,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("homeVideo", true)
         set(v) = prefs.edit().putBoolean("homeVideo", v).apply()
 
+    // ---- Live TV in a few groups of Parabol's own, see ChannelGroups (device preference) ----
+    var ownGroups: Boolean
+        get() = prefs.getBoolean("ownGroups", true)
+        set(v) = prefs.edit().putBoolean("ownGroups", v).apply()
+
     // ---- Last watched channel: group and channel (scoped to the active profile) ----
     fun getLastChannel(): Pair<String?, Int>? {
         val streamId = prefs.getInt("lastChannel_$activeProfileId", -1)

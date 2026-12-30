@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -203,6 +204,9 @@ class ReadmeScreenshots {
         press(Key.DirectionDown) // live TV
         val before = vm.store.homeVideo
         press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        assertEquals(false, vm.store.ownGroups)
+        press(Key.DirectionDown)
         press(Key.DirectionCenter)
         assertEquals(!before, vm.store.homeVideo)
         snap("live")
@@ -696,6 +700,68 @@ class ReadmeScreenshots {
         shoot("phone-live") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
+    // ---- Live TV with names and groups like a real provider's ----
+
+    private fun providerViewModel(): MainViewModel = demoViewModel().also { vm ->
+        vm.store.activeProfileId = "demo"
+        val groups = listOf("NL | Algemeen", "NL | Sport", "UK | Sports", "PPV Events", "AR | Maroc", "AR | Islamic", "IN | Hindi")
+        val names = listOf("NL | Lumen 1 FHD", "NL | Lumen 2 HD", "NL | Kade TV 4K", "NL | Horizon HEVC", "NL | Studio Noord ᴴᴰ", "NL | Lumen 3 SD", "NL | Polder TV [FHD]", "NL | Lumen 1 SD")
+            .map { 0 to it } + listOf(1 to "NL | Atlas Sport 1 FHD", 2 to "UK | Sprint Sport HD", 3 to "PPV 1 | Live: Bekerfinale", 4 to "MA | Al Aoula HD", 4 to "2M FHD", 5 to "AR | Makkah TV", 5 to "AR | Iqraa", 6 to "IN | Star HD")
+        Demo.apply(
+            vm, liveGroupsOverride = groups.mapIndexed { i, n -> Category("$i", n) },
+            channelsOverride = names.mapIndexed { i, (g, n) -> Demo.channels[i].copy(name = n, num = 4000 + i, categoryId = "$g") }
+        )
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteOwnGroups() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:nl"
+        val press = withRemote("own-groups") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+        compose.onAllNodesWithText("NL |", substring = true).assertCountEquals(0)
+        assertEquals(listOf("own:nl", "own:sport", "own:ppv", "own:ar"), vm.lineup.groups.map { it.categoryId })
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.onRoot().captureRoboImage("build/tvscale/own-groups-full.png")
+        val last = vm.store.getLastChannel()!!
+        assertEquals("own:", last.first!!.take(4))
+        press(Key.DirectionUp) // next channel, in the same group
+        assertEquals(last.first, vm.store.getLastChannel()!!.first)
+        // Coming back opens the same group and channel.
+        assertEquals(last.first, vm.startSession()!!.groupId)
+        vm.chooseOwnGroups(false)
+        kotlinx.coroutines.runBlocking { vm.updateLineup() }
+        assertEquals(7, vm.lineup.groups.size)
+        vm.chooseOwnGroups(true)
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun ownGroupsArabic() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:ar"
+        shoot("own-groups-arabic", "build/tvscale") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun ownGroupsPhone() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:nl"
+        shoot("own-groups-phone", "build/tvscale") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+    }
+
+    @Test
+    fun searchListsEveryQualityOnce() {
+        val vm = providerViewModel()
+        val found = vm.searchableChannels(vm.lineup, vm.liveStreams, emptySet()).map { it.name }
+        assertEquals(1, found.count { it == "Lumen 1" })
+        assertTrue("Star" in found) // in none of the groups, still to be found
+        val sd = vm.liveStreams.first { it.name == "NL | Lumen 1 SD" }
+        assertEquals("own:nl" to 0, vm.sessionFor(sd).let { it.groupId to it.index })
+    }
+
     @Test
     @Config(qualifiers = PHONE)
     fun phoneMovies() {
@@ -905,7 +971,7 @@ private object Demo {
         ))
     }
 
-    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList(), movie: Pair<Int, TitleInfo>? = null, openSeries: SeriesInfoResponse? = null) {
+    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList(), movie: Pair<Int, TitleInfo>? = null, openSeries: SeriesInfoResponse? = null, channelsOverride: List<LiveStream>? = null) {
         val nowSec = System.currentTimeMillis() / 1000
         val slot = nowSec - nowSec % 1800 // start of the current half hour
         val guide = channels.mapIndexed { i, ch ->
@@ -933,7 +999,7 @@ private object Demo {
             profile = Profile("demo", "Thuis", "https://demo.invalid", "demo", "demo"),
             user = UserInfo(username = "demo", status = "Active", expDate = (nowSec + 200L * 86400).toString()),
             liveGroups = liveGroupsOverride ?: liveGroups,
-            channels = channels,
+            channels = channelsOverride ?: channels,
             movieGroups = movieGroups,
             movies = movies,
             seriesGroups = seriesGroups,

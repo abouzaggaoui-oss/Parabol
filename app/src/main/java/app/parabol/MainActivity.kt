@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ParabolApp(vm: MainViewModel = viewModel()) {
     val nav: NavHostController = rememberNavController()
+    androidx.compose.runtime.LaunchedEffect(vm.liveCategories, vm.liveStreams, vm.hiddenGroups, vm.ownGroups) { vm.updateLineup() }
     // The main screens sit next to each other, all on top of Home: back always leads to Home.
     val open: (String) -> Unit = { route ->
         when (route) {

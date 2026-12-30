@@ -453,14 +453,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun seriesInCategory(categoryId: String): List<SeriesStream> =
         seriesList.filter { it.categoryId == categoryId }
 
+    // ---- Groups and channels of Live TV ----
+
+    /** Parabol's own groups instead of the provider's; when nothing fits in them the provider's show anyway. */
+    var ownGroups by mutableStateOf(store.ownGroups); private set
+
+    fun chooseOwnGroups(on: Boolean) {
+        ownGroups = on
+        store.ownGroups = on
+        lastLiveGroupId = null
+    }
+
+    var lineup by mutableStateOf(LiveLineup()); private set
+
+    private data class LineupSource(val groups: List<Category>, val channels: List<LiveStream>, val own: Boolean)
+
+    private fun lineupSource() = LineupSource(visibleCategories("live", liveCategories), liveStreams, ownGroups)
+
+    private fun findLineup(source: LineupSource): LiveLineup =
+        (if (source.own) ChannelGroups.build(source.groups, source.channels, ::ownGroupName) else null)
+            ?: LiveLineup(source.groups, source.channels.map { it.copy(name = ChannelName.clean(it.name)) })
+
+    private fun ownGroupName(group: ChannelGroups.Own) = getApplication<Application>().getString(
+        when (group) {
+            ChannelGroups.Own.DUTCH -> R.string.group_dutch
+            ChannelGroups.Own.SPORT -> R.string.group_sport
+            ChannelGroups.Own.PPV -> R.string.group_ppv
+            ChannelGroups.Own.ARABIC -> R.string.group_arabic
+        }
+    )
+
+    /** In the background: a provider can have tens of thousands of channels. */
+    suspend fun updateLineup() {
+        val source = lineupSource()
+        lineup = withContext(Dispatchers.Default) { findLineup(source) }
+    }
+
+    /** Everything search can find: what Live TV shows, then the channels that are in none of its groups. */
+    fun searchableChannels(lineup: LiveLineup, all: List<LiveStream>, hidden: Set<String>): List<LiveStream> {
+        val known = lineup.channels.mapTo(HashSet()) { it.streamId }
+        lineup.alternatives.values.forEach { known += it }
+        val others = all.filter { it.streamId !in known && "live:${it.categoryId}" !in hidden && !ChannelName.isDivider(it.name) }
+            .map { it.copy(name = ChannelName.clean(it.name)) }
+        return (lineup.channels + others).distinctBy { it.streamId }
+    }
+
+    /** A channel with the others of its group, to go through with channel up/down. */
+    fun sessionFor(channel: LiveStream): LiveSession {
+        val shown = lineup.channels.firstOrNull { it.streamId == channel.streamId || channel.streamId in lineup.alternatives[it.streamId].orEmpty() }
+        val group = if (shown != null) lineup.channels.filter { it.categoryId == shown.categoryId }.distinctBy { it.streamId }
+            else channelsInCategory(channel.categoryId.orEmpty()).distinctBy { it.streamId }.map { it.copy(name = ChannelName.clean(it.name)) }
+        val id = (shown ?: channel).streamId
+        return if (group.none { it.streamId == id }) LiveSession(channel.categoryId, listOf(channel), 0)
+            else LiveSession((shown ?: channel).categoryId, group, group.indexOfFirst { it.streamId == id })
+    }
+
     // ---- Start channel (background of Live TV) ----
 
     /** The channel Live TV opens with, see [HomeStart.session]. */
     fun startSession(): LiveSession? {
         val last = store.getLastChannel()
         return HomeStart.session(
-            last?.first, last?.second, liveStreams, favorites,
-            visibleCategories("live", liveCategories).map { it.categoryId }, app.parabol.ui.FAVORITES_GROUP
+            last?.first, last?.second, lineup.channels, favoriteChannels,
+            lineup.groups.map { it.categoryId }, app.parabol.ui.FAVORITES_GROUP
         )
     }
 
@@ -632,6 +687,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         seriesInfo = openSeries
         hiddenGroups = hiddenKeys
         watched = emptyList()
+        lineup = findLineup(lineupSource())
         findHome().let { (rows, titles) -> homeRows = rows; because = titles }
         epgOffsetHours = 0
         epgCache.clear()
@@ -643,7 +699,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val favoriteChannels: List<LiveStream>
-        get() = liveStreams.filter { favorites.contains("live:${it.streamId}") }
+        get() = liveStreams.filter { favorites.contains("live:${it.streamId}") }.distinctBy { it.streamId }
+            .mapIndexed { i, c -> c.copy(name = ChannelName.clean(c.name), num = if (ownGroups) i + 1 else c.num) }
 
     val favoriteMovies: List<VodStream>
         get() = vodStreams.filter { favorites.contains("vod:${it.streamId}") }
