@@ -158,7 +158,6 @@
     <string name="search_hint_remote">Press the microphone button on your remote and say what you are looking for, or type it.</string>
     <string name="title_quality_reading">Reading picture and sound…</string>
     <string name="watching_empty">Movies and series you start will appear here, so you can go on where you stopped.</string>
-    <string name="because_title">Because you watched %1$s</string>
     <string name="picture_title">Picture size</string>
     <string name="picture_original">Original</string>
     <string name="picture_fill">Fill the screen (crops the edges)</string>
@@ -194,7 +193,8 @@
     <string name="row_new_movies">New movies</string>
     <string name="row_top">Top 10 movies of the week</string>
     <string name="row_new_series">New series</string>
-    <string name="row_blockbusters">Blockbusters</string>
+    <string name="row_recommended">Recommended movies</string>
+    <string name="row_blockbusters">Blockbusters of the last 10 years</string>
     <string name="row_saved">Saved videos</string>
     <string name="saved_add_hint">Hold OK to save</string>
     <string name="saved_remove_hint">Saved. Hold OK to remove</string>

@@ -9,11 +9,11 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.random.Random
 
-/** A row of posters on Home. */
+/** A row of posters on Home; the kinds are in the order of the screen. */
 data class HomeRow(val kind: Kind, val titles: List<Title>) {
     enum class Kind(val label: Int) {
-        CINEMA(R.string.row_cinema), NEW_MOVIES(R.string.row_new_movies), TOP(R.string.row_top), NEW_SERIES(R.string.row_new_series),
-        BLOCKBUSTERS(R.string.row_blockbusters), SAVED(R.string.row_saved)
+        RECOMMENDED(R.string.row_recommended), TOP(R.string.row_top), NEW_MOVIES(R.string.row_new_movies), NEW_SERIES(R.string.row_new_series),
+        CINEMA(R.string.row_cinema), SAVED(R.string.row_saved), BLOCKBUSTERS(R.string.row_blockbusters)
     }
 }
 
@@ -33,19 +33,20 @@ class HomeRows(
     /** In January last year's titles are still new. */
     private val newYears = (if (calendar().get(Calendar.MONTH) < 6) thisYear - 1 else thisYear)..thisYear + 1
 
-    fun rows(movies: List<Title>, series: List<Title>, saved: List<Title>): List<HomeRow> {
+    fun rows(movies: List<Title>, series: List<Title>, saved: List<Title>, watched: List<Watching> = emptyList()): List<HomeRow> {
         val cinema = own(inGroup(movies, cinemaGroup).sortedByDescending { it.added }).pick(MAX)
         val shown = cinema.mapTo(HashSet()) { plain(it) }
+        val good = own(movies.filter { (it.score ?: 0.0) in 7.0..9.4 })
         return listOf(
-            HomeRow(HomeRow.Kind.CINEMA, cinema),
-            HomeRow(HomeRow.Kind.NEW_MOVIES, newest(movies) { plain(it) !in shown }),
+            HomeRow(HomeRow.Kind.RECOMMENDED, Suggestions.movies(watched, movies, nowMillis / 1000 / DAY, good)), // others every day
             HomeRow(HomeRow.Kind.TOP, top(movies)),
+            HomeRow(HomeRow.Kind.NEW_MOVIES, newest(movies) { plain(it) !in shown }),
             HomeRow(HomeRow.Kind.NEW_SERIES, newest(series) { true }),
+            HomeRow(HomeRow.Kind.CINEMA, cinema),
+            HomeRow(HomeRow.Kind.SAVED, saved.filter { !Suggestions.isAdult(it.name) }.sortedBy { plain(it) }.take(MAX_SAVED)),
             HomeRow(HomeRow.Kind.BLOCKBUSTERS, blockbusters(movies)),
-        ).filter { it.titles.size >= MIN } +
             // What someone chose always shows, even if it is only one.
-            listOf(HomeRow(HomeRow.Kind.SAVED, saved.filter { !Suggestions.isAdult(it.name) }.sortedBy { plain(it) }.take(MAX_SAVED)))
-                .filter { it.titles.isNotEmpty() }
+        ).filter { it.titles.size >= if (it.kind == HomeRow.Kind.SAVED) 1 else MIN }
     }
 
     /** Added last, and preferably also made lately: an old movie that was just added isn't news. */
@@ -72,8 +73,10 @@ class HomeRows(
     }
 
     private fun blockbusters(movies: List<Title>): List<Title> {
-        val listed = inGroup(movies, blockbusterGroup)
-        val found = own(listed).ifFewer(own(movies.filter { Blockbusters.has(it) }))
+        // In years, not days: that is all the lists have.
+        val years = thisYear - 10..thisYear + 1
+        val listed = inGroup(movies, blockbusterGroup).filter { (it.year ?: Blockbusters.yearOf(it)) in years }
+        val found = own(listed).ifFewer(own(movies.filter { Blockbusters.has(it) && (it.year ?: Blockbusters.yearOf(it)) in years }))
         return found.pick(Int.MAX_VALUE).shuffled(Random(nowMillis / 1000 / DAY)).take(MAX) // others in front every day
     }
 
@@ -118,35 +121,33 @@ class HomeRows(
     }
 }
 
-/** Some of the movies with the highest worldwide box office, for providers without a group for them. */
+/** Movies of the last years with the highest worldwide box office and the year they came out, for providers without a group for them. */
 internal object Blockbusters {
     // Before the names, which are cleaned with them.
     private val year = Regex("[(\\[]\\s*(19|20)\\d\\d[^)\\]]*[)\\]]")
     private val other = Regex("[^\\p{L}\\p{N}]+")
 
-    private val names = """
-        Avatar|Avatar The Way of Water|Avatar Fire and Ash|Avengers Endgame|Avengers Infinity War|The Avengers|Avengers Age of Ultron
-        Titanic|Star Wars The Force Awakens|Star Wars The Last Jedi|Star Wars The Rise of Skywalker|Rogue One|Rogue One A Star Wars Story
-        Spider-Man No Way Home|Spider-Man Far from Home|Spider-Man Homecoming|Spider-Man|Spider-Man 2|Spider-Man 3
-        Inside Out|Inside Out 2|Binnenstebuiten|Binnenstebuiten 2|Jurassic World|Jurassic World Fallen Kingdom|Jurassic World Dominion|Jurassic World Rebirth|Jurassic Park
-        The Lion King|De Leeuwenkoning|Furious 7|Fast & Furious 7|The Fate of the Furious|Fast & Furious 8|Fast Five|Fast & Furious 6
-        Top Gun Maverick|Barbie|Oppenheimer|Frozen|Frozen II|Frozen 2|Moana 2|Vaiana 2|Zootopia|Zootropolis|Zootopia 2|Zootropolis 2
-        The Super Mario Bros Movie|A Minecraft Movie|Lilo & Stitch|Deadpool & Wolverine|Deadpool|Deadpool 2|Black Panther|Black Panther Wakanda Forever
-        Captain America Civil War|Captain Marvel|Iron Man 3|Doctor Strange in the Multiverse of Madness|Guardians of the Galaxy|Thor Ragnarok
-        Beauty and the Beast|Belle en het Beest|Aladdin|Alice in Wonderland|The Jungle Book|Finding Dory|Finding Nemo|Toy Story 3|Toy Story 4|Incredibles 2|Coco|Up
-        Harry Potter and the Deathly Hallows Part 2|Harry Potter and the Deathly Hallows Part 1|Harry Potter and the Philosopher's Stone|Harry Potter and the Sorcerer's Stone
-        Harry Potter and the Chamber of Secrets|Harry Potter and the Prisoner of Azkaban|Harry Potter and the Goblet of Fire|Harry Potter and the Order of the Phoenix|Harry Potter and the Half-Blood Prince
-        The Lord of the Rings The Return of the King|The Lord of the Rings The Two Towers|The Lord of the Rings The Fellowship of the Ring
-        The Hobbit An Unexpected Journey|The Hobbit The Desolation of Smaug|The Hobbit The Battle of the Five Armies
-        The Dark Knight|The Dark Knight Rises|Joker|The Batman|Aquaman|Wonder Woman|Inception|Interstellar|Dune|Dune Part Two|Wicked|Gladiator|Gladiator II
-        Pirates of the Caribbean Dead Man's Chest|Pirates of the Caribbean On Stranger Tides|Pirates of the Caribbean At World's End|Pirates of the Caribbean The Curse of the Black Pearl
-        Transformers|Transformers Dark of the Moon|Transformers Age of Extinction|Skyfall|Spectre|No Time to Die|Casino Royale
-        Mission Impossible Fallout|Mission Impossible Rogue Nation|Mission Impossible Ghost Protocol|Mission Impossible Dead Reckoning
-        Despicable Me|Despicable Me 2|Despicable Me 3|Despicable Me 4|Verschrikkelijke Ikke|Verschrikkelijke Ikke 2|Verschrikkelijke Ikke 3|Verschrikkelijke Ikke 4|Minions|Minions The Rise of Gru
-        Shrek 2|Kung Fu Panda 4|Bohemian Rhapsody|Jumanji Welcome to the Jungle|Jumanji The Next Level|The Hunger Games Catching Fire|The Da Vinci Code|2012|Independence Day|Forrest Gump|The Matrix|The Matrix Reloaded
-    """.trimIndent().split('|', '\n').mapTo(HashSet()) { plain(it) }
+    /** 0: there is also an older movie with this name, so only the provider's own year tells which one it is. */
+    private val names: Map<String, Int> = """
+        0: The Lion King|De Leeuwenkoning|Aladdin|Beauty and the Beast|Belle en het Beest|The Jungle Book|Dune|It|A Star Is Born|The Little Mermaid|De Kleine Zeemeermin|Lilo & Stitch|How to Train Your Dragon|Hoe Tem Je Een Draak|Superman|Wicked
+        2016: Captain America Civil War|Rogue One|Rogue One A Star Wars Story|Finding Dory|Zootopia|Zootropolis|The Secret Life of Pets|Huisdiergeheimen|Batman v Superman Dawn of Justice|Deadpool|Fantastic Beasts and Where to Find Them|Suicide Squad|Sing|Moana|Vaiana|Doctor Strange
+        2017: Star Wars The Last Jedi|The Fate of the Furious|Fast & Furious 8|Despicable Me 3|Verschrikkelijke Ikke 3|Jumanji Welcome to the Jungle|Spider-Man Homecoming|Guardians of the Galaxy Vol 2|Thor Ragnarok|Wonder Woman|Coco|Justice League|Logan|Dunkirk|Pirates of the Caribbean Dead Men Tell No Tales|Pirates of the Caribbean Salazar's Revenge
+        2018: Avengers Infinity War|Black Panther|Jurassic World Fallen Kingdom|Incredibles 2|Aquaman|Bohemian Rhapsody|Venom|Mission Impossible Fallout|Deadpool 2|Fantastic Beasts The Crimes of Grindelwald|Ant-Man and the Wasp|The Meg|Ralph Breaks the Internet
+        2019: Avengers Endgame|Frozen II|Frozen 2|Spider-Man Far from Home|Captain Marvel|Joker|Star Wars The Rise of Skywalker|Toy Story 4|Jumanji The Next Level|Fast & Furious Hobbs & Shaw|Fast & Furious Presents Hobbs & Shaw|1917
+        2020: Tenet|Bad Boys for Life|Sonic the Hedgehog
+        2021: Spider-Man No Way Home|No Time to Die|F9|Fast & Furious 9|Venom Let There Be Carnage|Godzilla vs Kong|Shang-Chi and the Legend of the Ten Rings|Eternals|Black Widow
+        2022: Avatar The Way of Water|Top Gun Maverick|Jurassic World Dominion|Doctor Strange in the Multiverse of Madness|Minions The Rise of Gru|Black Panther Wakanda Forever|The Batman|Thor Love and Thunder|Puss in Boots The Last Wish|Sonic the Hedgehog 2|Uncharted
+        2023: Barbie|The Super Mario Bros Movie|Oppenheimer|Guardians of the Galaxy Vol 3|Fast X|Spider-Man Across the Spider-Verse|Wonka|Mission Impossible Dead Reckoning|Mission Impossible Dead Reckoning Part One|Elemental
+        2024: Inside Out 2|Binnenstebuiten 2|Deadpool & Wolverine|Moana 2|Vaiana 2|Despicable Me 4|Verschrikkelijke Ikke 4|Mufasa The Lion King|Dune Part Two|Godzilla x Kong The New Empire|Kung Fu Panda 4|Venom The Last Dance|Beetlejuice Beetlejuice|Bad Boys Ride or Die|Twisters|Gladiator II|Sonic the Hedgehog 3|Kingdom of the Planet of the Apes
+        2025: Zootopia 2|Zootropolis 2|A Minecraft Movie|Jurassic World Rebirth|F1|F1 The Movie|Mission Impossible The Final Reckoning|Avatar Fire and Ash|The Fantastic Four First Steps|Wicked For Good|Captain America Brave New World|Thunderbolts
+    """.trimIndent().lines().flatMap { line ->
+        line.substringAfter(": ").split('|').map { plain(it) to line.substringBefore(':').trim().toInt() }
+    }.toMap()
 
     fun has(title: Title) = plain(title.name) in names
+
+    /** Null when unknown. */
+    fun yearOf(title: Title): Int? = names[plain(title.name)]?.takeIf { it > 0 }
 
     /** Without tags, year and punctuation: "NL | Avengers: Endgame (2019) 4K" is "avengers endgame". */
     fun plain(name: String): String {

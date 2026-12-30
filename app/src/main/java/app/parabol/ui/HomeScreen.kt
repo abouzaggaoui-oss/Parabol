@@ -84,7 +84,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
 
     /** What was opened from here: coming back, the remote continues there. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    val keys = vm.watching.map { "watching:${it.key}" } + vm.because?.titles.orEmpty().map { "because:${it.key}" } +
+    val keys = vm.watching.map { "watching:${it.key}" } +
         vm.homeRows.flatMap { row -> row.titles.map { "${row.kind}:${it.key}" } }
     val start = opened?.takeIf { it in keys } ?: keys.firstOrNull()
     val first = rememberFirstItemFocus(ready = start != null)
@@ -148,7 +148,6 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                         }
                     )
                 }
-                vm.because?.let { posters("because", stringResource(R.string.because_title, it.title), it.titles, false) }
                 vm.homeRows.forEach { row ->
                     key(row.kind) { posters(row.kind.name, stringResource(row.kind.label), row.titles, row.kind == HomeRow.Kind.TOP) }
                 }

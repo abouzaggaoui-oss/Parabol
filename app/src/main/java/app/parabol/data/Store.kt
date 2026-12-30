@@ -92,6 +92,7 @@ class Store(context: Context) {
             .remove("favorites_$id")
             .remove("hiddenGroups_$id")
             .remove("epgOffset_$id")
+            .remove("heights_$id")
             .remove(watchingKey(id))
             .remove(watchedKey(id))
             .remove("titlesFetchedAt2_$id")
@@ -181,6 +182,17 @@ class Store(context: Context) {
         val id = activeProfileId
         if (id.isBlank()) return
         prefs.edit().putString("lastGroup_$id", groupId).putInt("lastChannel_$id", streamId).apply()
+    }
+
+    // ---- Lines of picture that really came in per channel, to choose the sharpest version (scoped to the active profile) ----
+    fun getHeights(): Map<Int, Int> = prefs.getString("heights_$activeProfileId", null).orEmpty().split(',').mapNotNull {
+        val (id, height) = it.split(':').map(String::toIntOrNull).takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+        if (id == null || height == null) null else id to height
+    }.toMap()
+
+    fun setHeights(heights: Map<Int, Int>) {
+        if (activeProfileId.isBlank()) return
+        prefs.edit().putString("heights_$activeProfileId", heights.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
     }
 
     // ---- TV guide time correction in hours (scoped to the active profile) ----

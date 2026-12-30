@@ -5,7 +5,9 @@ data class LiveLineup(
     val groups: List<Category> = emptyList(),
     val channels: List<LiveStream> = emptyList(),
     /** Per channel the same channel in other qualities, best first, for when it doesn't play. */
-    val alternatives: Map<Int, List<Int>> = emptyMap()
+    val alternatives: Map<Int, List<Int>> = emptyMap(),
+    /** The version to get the guide from, for channels whose best picture comes without one. */
+    val guides: Map<Int, Int> = emptyMap()
 )
 
 /**
@@ -41,10 +43,16 @@ object ChannelGroups {
                 else -> ChannelName.code(name) ?: if (dutch.containsMatchIn(name)) "NL" else null
             }
         }
-        val all = channels.mapNotNull { c ->
+        val found = channels.mapNotNull { c ->
             val group = names[c.categoryId] ?: return@mapNotNull null
             if (ChannelName.isDivider(c.name)) return@mapNotNull null
             Entry(c, ChannelName.clean(c.name), ChannelName.code(c.name) ?: countries[c.categoryId], group)
+        }
+        // "4K | NPO 1" in a group for 4K only: Dutch, because the Dutch groups have that channel too.
+        val dutchKeys = found.filter { it.country == "NL" }.mapTo(HashSet()) { ChannelName.key(it.name) }
+        val all = found.map {
+            if (it.country == null && ChannelName.isQualityGroup(it.group) && ChannelName.key(it.name) in dutchKeys)
+                Entry(it.channel, it.name, "NL", it.group) else it
         }
         val (events, rest) = all.partition { ppv.containsMatchIn(it.group) || ppv.containsMatchIn(it.name) }
         val sports = rest.filter { sport.containsMatchIn(it.group) || sport.containsMatchIn(it.name) }
@@ -55,30 +63,33 @@ object ChannelGroups {
         if (rest.none { it.country == "NL" } && morocco.isEmpty() && meccan.isEmpty()) return null
 
         val alternatives = HashMap<Int, List<Int>>()
+        val guides = HashMap<Int, Int>()
         val order = listOf("NL", "BE", "UK")
         val lists = mapOf(
-            Own.DUTCH to merge(home, alternatives),
-            Own.SPORT to merge(sports.sortedBy { e -> order.indexOf(e.country).takeIf { it >= 0 } ?: order.size }, alternatives),
+            Own.DUTCH to merge(home, alternatives, guides),
+            Own.SPORT to merge(sports.sortedBy { e -> order.indexOf(e.country).takeIf { it >= 0 } ?: order.size }, alternatives, guides),
             // Every event is its own channel, also when two have the same name.
             Own.PPV to events.distinctBy { it.channel.streamId }.map { it.channel.copy(name = it.name) },
-            Own.ARABIC to merge((morocco + meccan).distinct(), alternatives)
+            Own.ARABIC to merge((morocco + meccan).distinct(), alternatives, guides)
         ).filterValues { it.isNotEmpty() }
         return LiveLineup(
             groups = lists.keys.map { Category(it.id, label(it)) },
             // Counted from 1: the provider's numbers run into the thousands.
             channels = lists.flatMap { (own, list) -> list.mapIndexed { i, c -> c.copy(categoryId = own.id, num = i + 1) } },
-            alternatives = alternatives
+            alternatives = alternatives,
+            guides = guides
         )
     }
 
-    private fun merge(entries: List<Entry>, alternatives: MutableMap<Int, List<Int>>): List<LiveStream> {
+    private fun merge(entries: List<Entry>, alternatives: MutableMap<Int, List<Int>>, guides: MutableMap<Int, Int>): List<LiveStream> {
         val used = HashSet<String>()
         return entries.groupBy { it.country to ChannelName.key(it.name) }.map { (key, versions) ->
-            // A version with a guide is worth more than a sharper one without.
             val best = versions.sortedWith(
-                compareBy<Entry> { it.channel.epgChannelId.isNullOrBlank() }.thenByDescending { ChannelName.quality(it.channel.name) }
+                compareByDescending<Entry> { ChannelName.quality(it.channel.name) }.thenBy { it.channel.epgChannelId.isNullOrBlank() }
             )
             val chosen = best.first()
+            if (chosen.channel.epgChannelId.isNullOrBlank()) best.firstOrNull { !it.channel.epgChannelId.isNullOrBlank() }
+                ?.let { guides[chosen.channel.streamId] = it.channel.streamId }
             val others = best.map { it.channel.streamId }.distinct() - chosen.channel.streamId
             if (others.isNotEmpty()) alternatives[chosen.channel.streamId] = others
             // The same channel from two countries: tell them apart.

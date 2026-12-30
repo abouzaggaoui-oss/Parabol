@@ -16,9 +16,14 @@ class ChannelGroupsTest {
             "|NL| NPO 2 ᴴᴰ" to "NPO 2", "[NL] RTL 7 [FHD]" to "RTL 7", "NL ┃ Ziggo Sport 2 FHD (Backup)" to "Ziggo Sport 2",
             "NL | ESPN 3 | UHD" to "ESPN 3", "NL NPO 3 1080p 50fps" to "NPO 3", "◉ NL | Net 5 RAW" to "Net 5", "RTL Zᴿᴬᵂ" to "RTL Z",
             "AR: Al Aoula HD" to "Al Aoula", "MA | 2M Maroc SD" to "2M Maroc", "Discovery Channel HD NL" to "Discovery Channel",
+            "4K-NPO 1" to "NPO 1", "4K NPO 1" to "NPO 1", "[4K] RTL 4" to "RTL 4", "UHD | RTL 7" to "RTL 7", "FHD: SBS 6 HD" to "SBS 6",
+            "NL-4K-Ziggo Sport" to "Ziggo Sport", "NL | 4K | NPO 1" to "NPO 1", "4K-NL: NPO 2" to "NPO 2", "NL4K NPO 3" to "NPO 3",
+            "ᵁᴴᴰ NPO 1" to "NPO 1", "Ziggo Sport 4K 1" to "Ziggo Sport 1", "NL | Full HD NPO 1" to "NPO 1", "NL | ID | FHD" to "ID",
+            "4K • RTL 5 • HDR" to "RTL 5", "2160p NPO 1" to "NPO 1", "VIP | NPO 1" to "NPO 1", "NL: 4K-NPO 1 (NL)" to "NPO 1",
             // Real names stay whole.
+            "4K" to "4K", "VIP Sports" to "VIP Sports", "BBC Two HD" to "BBC Two",
             "NPO 1 Extra" to "NPO 1 Extra", "TV 5 Monde" to "TV 5 Monde", "BBC One" to "BBC One", "Viaplay TV+" to "Viaplay TV+",
-            "24Kitchen" to "24Kitchen", "Film1 Premiere" to "Film1 Premiere", "HD" to "HD", "BE | Eén HD" to "Eén", "SD | X" to "SD X",
+            "24Kitchen" to "24Kitchen", "Film1 Premiere" to "Film1 Premiere", "HD" to "HD", "BE | Eén HD" to "Eén", "SD | X" to "X",
             "PPV 1: Ajax - PSV 20:00" to "PPV 1: Ajax - PSV 20:00", "AR | السعودية HD" to "السعودية"
         ).forEach { (raw, clean) -> assertEquals(raw, clean, ChannelName.clean(raw)) }
     }
@@ -49,8 +54,25 @@ class ChannelGroupsTest {
         val sd = ch(0, "NL | NPO 1 SD", "npo1"); val uhd = ch(0, "NL | NPO 1 4K", "npo1"); val fhd = ch(0, "NL | NPO1 FHD", "npo1")
         val bare = ch(0, "NL | RTL 4 FHD"); val guide = ch(0, "NL | RTL 4 HD", "rtl4")
         val l = build(sd, uhd, fhd, bare, guide)!!
-        assertEquals(listOf(fhd.streamId, guide.streamId), l.channels.map { it.streamId })
+        assertEquals("Full HD, with the guide of the other one", listOf(fhd.streamId, bare.streamId), l.channels.map { it.streamId })
+        assertEquals(mapOf(bare.streamId to guide.streamId), l.guides)
         assertEquals(listOf(uhd.streamId, sd.streamId), l.alternatives[fhd.streamId])
+    }
+
+    @Test fun groupsForOneQualityJoinTheDutchOnes() {
+        val all = groups + Category("20", "4K | UHD") + Category("21", "NL | FHD 1080P")
+        val list = listOf(ch(0, "NL | NPO 1 HD"), ch(20, "4K-NPO 1"), ch(21, "NPO1"), ch(21, "NPO 1 FHD"), ch(20, "4K-Kanal 9"))
+        val l = ChannelGroups.build(all, list) { it.name }!!
+        assertEquals(listOf("NPO 1"), l.channels.map { it.name })
+        assertEquals(3, l.alternatives.values.single().size)
+        assertEquals(list[3].streamId, l.channels.single().streamId)
+    }
+
+    @Test fun measuredBeatsTheName() {
+        val q = ChannelName::quality; val m = ChannelName::measured
+        assert(m(1080) > m(2160) && m(2160) > q("NPO 1 FHD") && q("NPO 1 FHD") > q("NPO 1 4K") && q("NPO 1 4K") > q("NPO 1"))
+        assert(q("NPO 1") > m(720)) // may well be sharper
+        assert(m(720) > q("NPO 1 HD") && q("NPO 1 HD") > m(576)) // won't be
     }
 
     @Test fun sameNameInTwoCountries() {

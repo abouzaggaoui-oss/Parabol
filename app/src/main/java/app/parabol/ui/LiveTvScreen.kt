@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -81,6 +82,7 @@ import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
 import app.parabol.data.MediaQuality
 import app.parabol.player.PlayerFactory
+import app.parabol.player.qualityOf
 import app.parabol.player.streamQuality
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -90,7 +92,7 @@ import kotlin.math.roundToInt
 private val ChannelColumnWidth = 220.dp
 
 /** Accent-tinted glass: what is on now. */
-private val LiveBlock = Color(0xD95E3330)
+internal val LiveBlock = Color(0xD95E3330)
 
 /**
  * Live TV: the channel keeps playing behind the guide.
@@ -124,8 +126,10 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     var bannerTick by remember { mutableIntStateOf(0) }
     var exo by remember { mutableStateOf<ExoPlayer?>(null) }
     val tsFallbackTried = remember { mutableSetOf<String>() }
-    /** Other qualities of the current channel that were tried because it didn't play. */
-    val versionsTried = remember { mutableSetOf<Int>() }
+    /** Which quality of the current channel is on, and the ones that didn't play. */
+    var version by remember { mutableIntStateOf(0) }
+    val versionsFailed = remember { mutableSetOf<Int>() }
+    var switches by remember { mutableIntStateOf(0) }
     val videoPlaceholder = LocalLiveVideoPlaceholder.current
     val qualityPlaceholder = LocalLiveQualityPlaceholder.current
 
@@ -156,6 +160,24 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
     // ---- Playback control ----
     fun ensurePlayer(): ExoPlayer = exo ?: PlayerFactory.create(context).also { player ->
         player.addListener(object : Player.Listener {
+            private fun start(player: ExoPlayer, streamId: Int) {
+                version = streamId
+                player.setMediaItem(MediaItem.fromUri(vm.liveUrl(streamId)))
+                player.prepare()
+                player.play()
+            }
+
+            /** A name can promise more than the picture has. Then go on to a sharper version; next time it starts with that one. */
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (session == null || videoSize.height == 0) return
+                val height = maxOf(videoSize.height, qualityOf(player.currentTracks)?.height ?: 0)
+                val sharper = vm.sharperVersion(version, height, versionsFailed) ?: return
+                if (switches >= 4) return
+                switches++
+                start(player, sharper)
+                bannerTick++
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 if (PlayerFactory.recoverAudio(player, error)) return
                 // Fell too far behind a live HLS stream: jump back to live.
@@ -173,13 +195,10 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
                     return
                 }
                 // The same channel in another quality, but not all of them: a wrong password fails everywhere.
-                val other = session?.takeIf { !muted && versionsTried.size < 3 }
-                    ?.let { vm.lineup.alternatives[it.channels[it.index].streamId] }?.firstOrNull { it !in versionsTried }
+                versionsFailed += version
+                val other = version.takeIf { !muted && versionsFailed.size <= 3 }?.let(vm::versions)?.firstOrNull { it !in versionsFailed }
                 if (other != null) {
-                    versionsTried += other
-                    player.setMediaItem(MediaItem.fromUri(vm.liveUrl(other)))
-                    player.prepare()
-                    player.play()
+                    start(player, other)
                     return
                 }
                 // A preview that doesn't work isn't worth a message: the user didn't ask for it.
@@ -195,14 +214,16 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         val i = ((index % list.size) + list.size) % list.size // wrap around when zapping
         val channel = list[i]
         session = LiveSession(selectedGroupId, list, i)
-        versionsTried.clear()
+        versionsFailed.clear()
+        switches = 0
+        version = vm.versions(channel.streamId).first()
         muted = silent
         if (!silent) vm.store.setLastChannel(selectedGroupId, channel.streamId)
         if (videoPlaceholder == null) {
             val player = ensurePlayer()
             player.volume = if (silent) 0f else 1f
             player.repeatMode = vm.liveRepeatMode
-            player.setMediaItem(MediaItem.fromUri(vm.liveUrl(channel.streamId)))
+            player.setMediaItem(MediaItem.fromUri(vm.liveUrl(version)))
             player.prepare()
             player.playWhenReady = true
         }
@@ -1171,7 +1192,7 @@ private fun CompactNowBar(
 // ---------------- Small shared pieces ----------------
 
 @Composable
-private fun ChannelLogo(channel: LiveStream, size: androidx.compose.ui.unit.Dp) {
+internal fun ChannelLogo(channel: LiveStream, size: androidx.compose.ui.unit.Dp) {
     Artwork(
         url = channel.streamIcon,
         contentScale = ContentScale.Fit,
@@ -1196,7 +1217,7 @@ fun ProgrammeProgress(programme: EpgListing, offsetHours: Int, nowSeconds: Long,
     )
 }
 
-private fun timeRange(programme: EpgListing, offsetHours: Int): String =
+internal fun timeRange(programme: EpgListing, offsetHours: Int): String =
     formatEpochTime(programme.startSeconds(offsetHours)) + " – " + formatEpochTime(programme.stopSeconds(offsetHours))
 
 private fun Context.findActivity(): Activity? {

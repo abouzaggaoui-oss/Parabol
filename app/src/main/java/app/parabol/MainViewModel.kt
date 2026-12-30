@@ -262,7 +262,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         seriesInfo = null
         watching = emptyList()
         watched = emptyList()
-        because = null
         homeRows = emptyList()
     }
 
@@ -489,6 +488,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lineup = withContext(Dispatchers.Default) { findLineup(source) }
     }
 
+    /** A channel in all its qualities, the best first. What was measured while watching beats what the names say. */
+    fun versions(streamId: Int): List<Int> {
+        val main = if (streamId in lineup.alternatives) streamId else lineup.alternatives.entries.firstOrNull { streamId in it.value }?.key
+        val ids = main?.let { listOf(it) + lineup.alternatives[it].orEmpty() } ?: return listOf(streamId)
+        val scores = scores(ids)
+        return ids.sortedByDescending { scores.getValue(it) }
+    }
+
+    private fun scores(ids: List<Int>): Map<Int, Int> {
+        val heights = store.getHeights()
+        val names = liveStreams.filter { it.streamId in ids }.associate { it.streamId to it.name }
+        return ids.associateWith { id -> heights[id]?.let(ChannelName::measured) ?: ChannelName.quality(names[id].orEmpty()) }
+    }
+
+    /** Remembers the [height] of the picture, and gives a version that should be sharper than this one. */
+    fun sharperVersion(streamId: Int, height: Int, failed: Set<Int>): Int? {
+        val versions = versions(streamId)
+        if (versions.size < 2 || height <= 0) return null
+        val heights = store.getHeights()
+        if (heights[streamId] != height) store.setHeights(heights + (streamId to height))
+        val scores = scores(versions)
+        return versions.filter { it !in failed && scores.getValue(it) > scores.getValue(streamId) }.maxByOrNull { scores.getValue(it) }
+    }
+
+    /** The version of a channel that can be watched back, if there is one. */
+    fun catchupChannel(streamId: Int): LiveStream? {
+        val ids = versions(streamId)
+        return liveStreams.firstOrNull { it.streamId in ids && it.hasCatchup }
+    }
+
     /** Everything search can find: what Live TV shows, then the channels that are in none of its groups. */
     fun searchableChannels(lineup: LiveLineup, all: List<LiveStream>, hidden: Set<String>): List<LiveStream> {
         val known = lineup.channels.mapTo(HashSet()) { it.streamId }
@@ -522,22 +551,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Reading a file for its quality takes a connection, which someone else in the house may need. */
     fun connectionFree(): Boolean = userInfo?.let { HomeStart.connectionFree(it) } ?: true
 
-    // ---- Because you watched ----
+    // ---- Rows on Home ----
 
-    /** Titles like the one watched last; null when there is nothing to go by. */
-    var because by mutableStateOf<Because?>(null); private set
-
-    /** The other rows of posters on Home. */
+    /** The rows of posters on Home. */
     var homeRows by mutableStateOf<List<HomeRow>>(emptyList()); private set
 
     /** Fills Home, away from the screen's own thread: a provider can list tens of thousands of titles. */
     suspend fun updateHome() {
-        val (rows, titles) = withContext(Dispatchers.Default) { findHome() }
-        homeRows = rows
-        because = titles
+        homeRows = withContext(Dispatchers.Default) { findHome() }
     }
 
-    private fun findHome(): Pair<List<HomeRow>, Because?> {
+    private fun findHome(): List<HomeRow> {
         val vod = suitableGroups("vod", vodCategories)
         val series = suitableGroups("series", seriesCategories)
         fun title(it: VodStream) =
@@ -556,9 +580,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             seriesCategories.filter { it.categoryId in series }.associate { "series:${it.categoryId}" to it.categoryName }
         // Before this was remembered, only the unfinished ones are known.
         val seen = (watched + watching).distinctBy { it.key }
-        return HomeRows(names).rows(movieTitles, seriesTitles, savedTitles) to
-            // other titles every day
-            Suggestions.because(seen, movieTitles + seriesTitles, seed = System.currentTimeMillis() / 86_400_000L)
+        return HomeRows(names).rows(movieTitles, seriesTitles, savedTitles, seen)
     }
 
     /** Groups to suggest titles from: not hidden and not for adults. */
@@ -627,7 +649,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!epgInFlight.add(streamId)) return
         viewModelScope.launch {
             val r = epgLimiter.withPermit {
-                attempt { a.getShortEpg(profileUsername, profilePassword, streamId, 10) }
+                attempt { a.getShortEpg(profileUsername, profilePassword, lineup.guides[streamId] ?: streamId, 10) }
             }
             epgInFlight.remove(streamId)
             if (r != null) {
@@ -688,7 +710,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         hiddenGroups = hiddenKeys
         watched = emptyList()
         lineup = findLineup(lineupSource())
-        findHome().let { (rows, titles) -> homeRows = rows; because = titles }
+        homeRows = findHome()
         epgOffsetHours = 0
         epgCache.clear()
         val now = System.currentTimeMillis()
@@ -708,13 +730,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val favoriteSeries: List<SeriesStream>
         get() = seriesList.filter { favorites.contains("series:${it.seriesId}") }
 
+    @androidx.annotation.VisibleForTesting
+    internal fun showDemoGuide(listings: List<EpgListing>) { fullEpg = listings }
+
     fun loadFullEpg(streamId: Int) {
         val a = api ?: return
         fullEpg = null
         epgLoading = true
         epgJob?.cancel()
         epgJob = viewModelScope.launch {
-            fullEpg = attempt { a.getFullEpg(profileUsername, profilePassword, streamId) }
+            fullEpg = attempt { a.getFullEpg(profileUsername, profilePassword, lineup.guides[streamId] ?: streamId) }
                 ?.listings.orEmpty().withoutOverlaps()
             epgLoading = false
         }
