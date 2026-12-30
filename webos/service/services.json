@@ -1,0 +1,1 @@
+{ "id": "app.parabol.tv.service", "description": "Parabol", "services": [{ "name": "app.parabol.tv.service", "description": "Lists of the provider" }] }

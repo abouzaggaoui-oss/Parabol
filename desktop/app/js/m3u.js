@@ -178,7 +178,7 @@ const M3uSource = (() => {
         const g = guideUrl || p.guideUrl;
         if (!g) return new Map();
         const wanted = new Set(p.live.flatMap((c) => [String(c.epg_channel_id || '').toLowerCase(), c.name.toLowerCase()]));
-        return parseGuide(textChunks(g), wanted);
+        return parseGuide((typeof guideChunks === 'function' ? guideChunks : textChunks)(g), wanted); // webOS reads it its own way
       }).catch(() => { s.guide = null; return new Map(); });
     }
     return s.guide;

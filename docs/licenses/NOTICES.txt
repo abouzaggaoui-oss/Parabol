@@ -33,6 +33,11 @@ EXTRA COMPONENTS IN THE WINDOWS APP
 - hls.js and mpegts.js (Apache License 2.0)
 
 
+EXTRA COMPONENTS IN THE LG WEBOS APP
+
+- fflate (MIT), Arjun Barrett
+
+
 VIDEOS OF THE DEMO ACCOUNT
 
 Excerpts, shortened and resized for Parabol. They are streamed, not included in the app.

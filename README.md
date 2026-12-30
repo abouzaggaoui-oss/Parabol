@@ -40,6 +40,6 @@ Parabol is vrije software onder de [GNU General Public License v3.0](LICENSE). D
 
 ## Meer
 
-[Wijzigingen](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Desktopversie](desktop/README.md)
+[Wijzigingen](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Desktopversie](desktop/README.md) · [LG webOS](webos/README.md)
 
 Gebouwd met Kotlin en Jetpack Compose (Android) en Electron (desktop).
