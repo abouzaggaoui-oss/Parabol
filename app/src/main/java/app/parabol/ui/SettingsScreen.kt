@@ -195,9 +195,13 @@ private fun TitleSettings(vm: MainViewModel, first: FocusRequester) {
 
 @Composable
 private fun LiveSettings(vm: MainViewModel, first: FocusRequester) {
+    SettingRow(
+        stringResource(R.string.own_groups), stringResource(R.string.own_groups_hint), Icons.Default.GridView, checked = vm.ownGroups,
+        focusRequester = first, onClick = { vm.chooseOwnGroups(!vm.ownGroups) }
+    )
     var background by remember { mutableStateOf(vm.store.homeVideo) }
     SettingRow(
-        stringResource(R.string.settings_home_video), stringResource(R.string.settings_home_video_hint), Icons.Default.Slideshow, checked = background, focusRequester = first,
+        stringResource(R.string.settings_home_video), stringResource(R.string.settings_home_video_hint), Icons.Default.Slideshow, checked = background,
         onClick = { background = !background; vm.store.homeVideo = background }
     )
     var hls by remember { mutableStateOf(vm.store.useHls) }

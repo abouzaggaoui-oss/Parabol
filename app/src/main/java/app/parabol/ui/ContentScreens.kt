@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import app.parabol.MainViewModel
 import app.parabol.R
+import app.parabol.data.ChannelName
 import app.parabol.data.EpgListing
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
@@ -62,7 +63,7 @@ fun EpgScreen(vm: MainViewModel, streamId: Int) {
 
     Column(Modifier.fillMaxSize()) {
         Text(
-            text = (channel?.name ?: "") + " — " + stringResource(R.string.epg_title),
+            text = channel?.name?.let(ChannelName::clean).orEmpty() + " — " + stringResource(R.string.epg_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(16.dp)

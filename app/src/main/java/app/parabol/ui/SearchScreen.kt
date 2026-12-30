@@ -39,7 +39,6 @@ import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
 import app.parabol.data.ContentSearch
-import app.parabol.data.LiveSession
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
 import app.parabol.data.VodStream
@@ -100,11 +99,11 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenMovie: (Int)
     var returning by remember { mutableStateOf(query.isNotEmpty()) }
 
     // Large lists (tens of thousands of titles) are prepared once, in the background.
-    val index by produceState<SearchIndex?>(null, vm.liveStreams, vm.vodStreams, vm.seriesList, vm.hiddenGroups) {
-        val live = vm.liveStreams; val movies = vm.vodStreams; val series = vm.seriesList; val hidden = vm.hiddenGroups
+    val index by produceState<SearchIndex?>(null, vm.lineup, vm.liveStreams, vm.vodStreams, vm.seriesList, vm.hiddenGroups) {
+        val lineup = vm.lineup; val live = vm.liveStreams; val movies = vm.vodStreams; val series = vm.seriesList; val hidden = vm.hiddenGroups
         value = withContext(Dispatchers.Default) {
             SearchIndex(
-                ContentSearch.index(live.filter { "live:${it.categoryId}" !in hidden }.distinctBy { it.streamId }) { it.name },
+                ContentSearch.index(vm.searchableChannels(lineup, live, hidden)) { it.name },
                 ContentSearch.index(movies.filter { "vod:${it.categoryId}" !in hidden }.distinctBy { it.streamId }) { it.name },
                 ContentSearch.index(series.filter { "series:${it.categoryId}" !in hidden }.distinctBy { it.seriesId }) { it.name }
             )
@@ -154,8 +153,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenMovie: (Int)
 
     val watch: (LiveStream) -> Unit = { channel ->
         // Channel up/down continues in the channel's own group.
-        val group = vm.channelsInCategory(channel.categoryId.orEmpty()).distinctBy { it.streamId }.ifEmpty { listOf(channel) }
-        vm.resumeLiveSession = LiveSession(channel.categoryId, group, group.indexOfFirst { it.streamId == channel.streamId }.coerceAtLeast(0))
+        vm.resumeLiveSession = vm.sessionFor(channel)
         vm.resumeFullscreen = true
         onOpen("live")
     }

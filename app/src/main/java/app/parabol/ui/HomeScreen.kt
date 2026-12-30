@@ -42,6 +42,10 @@ import androidx.compose.ui.unit.sp
 import app.parabol.MainViewModel
 import app.parabol.NightBg
 import app.parabol.R
+import app.parabol.data.Title
+import app.parabol.data.HomeRow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.lazy.itemsIndexed
 import app.parabol.data.LiveStream
 import app.parabol.data.TitleText
 import app.parabol.data.Watching
@@ -75,12 +79,13 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
         }
     }
     var removing by remember { mutableStateOf<Watching?>(null) }
-    LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups, vm.watched, vm.watching) { vm.updateBecause() }
+    LaunchedEffect(vm.vodStreams, vm.seriesList, vm.hiddenGroups, vm.watched, vm.watching, vm.favorites) { vm.updateHome() }
     LaunchedEffect(nowSeconds / 3600) { vm.refreshOldTitles() }
 
     /** What was opened from here: coming back, the remote continues there. */
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    val keys = vm.watching.map { "watching:${it.key}" } + vm.because?.titles.orEmpty().map { "because:${it.key}" }
+    val keys = vm.watching.map { "watching:${it.key}" } + vm.because?.titles.orEmpty().map { "because:${it.key}" } +
+        vm.homeRows.flatMap { row -> row.titles.map { "${row.kind}:${it.key}" } }
     val start = opened?.takeIf { it in keys } ?: keys.firstOrNull()
     val first = rememberFirstItemFocus(ready = start != null)
     val focusOf: (String) -> FocusRequester? = { key -> first.takeIf { key == start } }
@@ -107,15 +112,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 HomeStatus(vm, Modifier.padding(start = edge, end = edge, top = 14.dp))
                 var inRow by remember { mutableStateOf(false) }
-                Row(Modifier.padding(start = edge, end = edge, top = 20.dp, bottom = 4.dp)) {
-                    RowTitle(stringResource(R.string.watching_title), Modifier.alignByBaseline())
-                    // Only for a remote, and only while it is on this row.
-                    if (inRow && LocalInputModeManager.current.inputMode == InputMode.Keyboard) Text(
-                        stringResource(R.string.watching_hold_hint), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.padding(start = 14.dp).alignByBaseline()
-                    )
-                }
+                RowHeader(stringResource(R.string.watching_title), stringResource(R.string.watching_hold_hint).takeIf { inRow }, edge, top = 20.dp)
                 if (vm.watching.isEmpty()) Text(
                     stringResource(R.string.watching_empty), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
@@ -133,26 +130,74 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                         ) { opened = key; continueWith(item) }
                     }
                 }
-                vm.because?.let { because ->
-                    RowTitle(stringResource(R.string.because_title, because.title), Modifier.padding(start = edge, end = edge, top = 12.dp, bottom = 4.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        items(because.titles, key = { it.key }) { item ->
-                            val key = "because:${item.key}"
-                            PosterTile(TitleText.clean(item.name), item.image, null, if (wide) 150.dp else 128.dp, edge, focusOf(key)) {
-                                opened = key
-                                onOpen((if (item.key.startsWith("vod:")) "movieDetail/" else "seriesDetail/") + item.key.substringAfter(':'))
+                val posters = @Composable { id: String, title: String, titles: List<Title>, numbered: Boolean ->
+                    PosterRow(
+                        vm, id, title, titles, numbered, wide, edge, focusOf,
+                        onOpen = { item ->
+                            opened = "$id:${item.key}"
+                            onOpen((if (item.key.startsWith("vod:")) "movieDetail/" else "seriesDetail/") + item.key.substringAfter(':'))
+                        },
+                        onSave = { item ->
+                            // A title taken out of the saved ones leaves that row: go on with its neighbor.
+                            if (id == HomeRow.Kind.SAVED.name) {
+                                val index = titles.indexOf(item)
+                                opened = (titles.getOrNull(index + 1) ?: titles.getOrNull(index - 1))?.let { "$id:${it.key}" }
+                                removed++
                             }
+                            vm.toggleFavorite(item.key)
                         }
-                    }
+                    )
+                }
+                vm.because?.let { posters("because", stringResource(R.string.because_title, it.title), it.titles, false) }
+                vm.homeRows.forEach { row ->
+                    key(row.kind) { posters(row.kind.name, stringResource(row.kind.label), row.titles, row.kind == HomeRow.Kind.TOP) }
                 }
             }
             if (!wide) BottomNav(MainTab.HOME, onOpen)
         }
     }
 }
+
+/** Movies and series to choose from. Holding OK, or a long press, saves one. */
+@Composable
+private fun PosterRow(
+    vm: MainViewModel, id: String, title: String, titles: List<Title>, numbered: Boolean, wide: Boolean, edge: Dp,
+    focusOf: (String) -> FocusRequester?, onOpen: (Title) -> Unit, onSave: (Title) -> Unit
+) {
+    /** The title the remote is on. */
+    var current by remember { mutableStateOf<String?>(null) }
+    RowHeader(
+        title, stringResource(if (current?.let { vm.isFavorite(it) } == true) R.string.saved_remove_hint else R.string.saved_add_hint)
+            .takeIf { current != null },
+        edge, top = 12.dp
+    )
+    LazyRow(
+        Modifier.onFocusChanged { if (!it.hasFocus) current = null },
+        contentPadding = PaddingValues(horizontal = edge, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        itemsIndexed(titles, key = { _, it -> it.key }) { index, item ->
+            Box(Modifier.onFocusChanged { if (it.hasFocus) current = item.key }) {
+                PosterTile(
+                    TitleText.clean(item.name), item.image, null, if (wide) 150.dp else 128.dp, edge, focusOf("$id:${item.key}"),
+                    rank = if (numbered) index + 1 else null, saved = vm.isFavorite(item.key), onLongClick = { onSave(item) }
+                ) { onOpen(item) }
+            }
+        }
+    }
+}
+
+/** The title of a row; [hint] is only for a remote, and only while it is on the row. */
+@Composable
+private fun RowHeader(title: String, hint: String?, edge: Dp, top: Dp) =
+    Row(Modifier.padding(start = edge, end = edge, top = top, bottom = 4.dp)) {
+        RowTitle(title, Modifier.alignByBaseline())
+        if (hint != null && LocalInputModeManager.current.inputMode == InputMode.Keyboard) Text(
+            hint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+            modifier = Modifier.padding(start = 14.dp).alignByBaseline()
+        )
+    }
 
 @Composable
 private fun PhoneHeader(onOpen: (String) -> Unit) {
@@ -201,7 +246,8 @@ private fun WatchingPoster(
 @Composable
 private fun PosterTile(
     title: String, image: String?, caption: String?, width: Dp, edge: Dp, focusRequester: FocusRequester?,
-    progress: Float? = null, busy: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit
+    progress: Float? = null, busy: Boolean = false, rank: Int? = null, saved: Boolean = false,
+    onLongClick: (() -> Unit)? = null, onClick: () -> Unit
 ) {
     Column(Modifier.width(width)) {
         Box(
@@ -214,6 +260,17 @@ private fun PosterTile(
                 .semantics { contentDescription = title }
         ) {
             Artwork(image, ContentScale.Crop, Modifier.fillMaxSize(), fallbackText = title)
+            if (rank != null) Text(
+                "$rank", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .background(NightBg.copy(alpha = 0.82f), RoundedCornerShape(bottomEnd = 12.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            )
+            if (saved) Icon(
+                Icons.Default.Star, stringResource(R.string.row_saved), tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(NightBg.copy(alpha = 0.7f), RoundedCornerShape(50)).padding(4.dp).size(16.dp)
+            )
             if (busy) Box(Modifier.fillMaxSize().background(NightBg.copy(alpha = 0.6f)), Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
             }

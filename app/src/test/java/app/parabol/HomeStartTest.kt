@@ -15,7 +15,7 @@ class HomeStartTest {
     private val channels = listOf(ch(1, "a"), ch(2, "a"), ch(3, "b"), ch(4, "b"), ch(4, "b"))
 
     private fun start(group: String?, id: Int?, favorites: Set<String> = emptySet(), visible: List<String> = listOf("a", "b")) =
-        HomeStart.session(group, id, channels, favorites, visible, fav)
+        HomeStart.session(group, id, channels, channels.filter { "live:${it.streamId}" in favorites }.distinctBy { it.streamId }, visible, fav)
 
     @Test fun lastChannelInItsGroup() {
         val s = start("b", 4)!!

@@ -12,12 +12,11 @@ object HomeStart {
         lastGroupId: String?,
         lastStreamId: Int?,
         channels: List<LiveStream>,
-        favorites: Set<String>,
+        favoriteChannels: List<LiveStream>,
         visibleGroupIds: List<String>,
         favoritesGroupId: String
     ): LiveSession? {
         val visible = visibleGroupIds.toSet()
-        val favoriteChannels = channels.filter { "live:${it.streamId}" in favorites }.distinctBy { it.streamId }
         fun group(id: String) = channels.filter { it.categoryId == id }.distinctBy { it.streamId }
 
         if (lastStreamId != null) {

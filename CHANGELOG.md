@@ -1,5 +1,15 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.16.0
+
+- **Meer rijen op Home**: Bioscoop, Nieuwe films, Top 10 films van de week, Nieuwe series, Blockbusters en Opgeslagen video's. Groepen in je eigen taal gaan voor; verborgen groepen doen niet mee.
+- **Opslaan vanaf Home**: houd OK ingedrukt op een poster om hem op te slaan bij je favorieten.
+- **Rustige zendernamen:** bij live tv staat alleen nog de naam van de zender, zonder landcode en
+  toevoegingen als FHD of HEVC. Een zender die er in meer kwaliteiten is, staat er één keer in. Speelt
+  die niet af, dan probeert Parabol een andere kwaliteit.
+- **Eigen zendergroepen:** Nederlands, Sport (Nederlandse zenders eerst), PPV en Arabisch (alleen Marokko
+  en Mekka). Uit te zetten bij Instellingen, bij Live tv; dan staan de groepen van je aanbieder er weer.
+
 ## Nieuw in v2.14.0
 
 - **Nieuwe instellingenpagina**: op tv staan de onderwerpen links en de instellingen rechts; op de telefoon staat alles onder elkaar. Technische gegevens zijn ingeklapt.

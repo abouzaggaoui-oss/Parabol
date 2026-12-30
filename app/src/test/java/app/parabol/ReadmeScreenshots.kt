@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -204,6 +205,9 @@ class ReadmeScreenshots {
         val before = vm.store.homeVideo
         press(Key.DirectionRight)
         press(Key.DirectionCenter)
+        assertEquals(false, vm.store.ownGroups)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
         assertEquals(!before, vm.store.homeVideo)
         snap("live")
         press(Key.DirectionDown)
@@ -237,7 +241,41 @@ class ReadmeScreenshots {
         shoot("settings-phone", "build/tvscale") { SettingsScreen(vm, onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {}) }
     }
 
-    /** Without anything watched yet there is only the menu. */
+    /** The rows below each other, each with a remote; saving one shows up in the last row. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteHomeRows() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        Demo.apply(vm, watching = Demo.watching)
+        assertEquals(app.parabol.data.HomeRow.Kind.values().toList(), vm.homeRows.map { it.kind })
+        val opened = mutableListOf<String>()
+        val press = withRemote("rows-top") { HomeScreen(vm) { opened += it } }
+        repeat(2) { press(Key.DirectionDown); settle() } // because, cinema
+        press(Key.DirectionCenter)
+        assertEquals("movieDetail/2100", opened.last())
+        compose.onRoot().captureRoboImage("build/tvscale/rows-cinema.png")
+        repeat(2) { press(Key.DirectionDown); settle() } // new, top 10
+        compose.onRoot().captureRoboImage("build/tvscale/rows-top10.png")
+        val key = vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.TOP }.titles.first().key
+        assertEquals(false, vm.isFavorite(key))
+        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
+        settle()
+        assertEquals(true, vm.isFavorite(key))
+        repeat(3) { press(Key.DirectionDown); settle() } // series, blockbusters, saved
+        compose.onRoot().captureRoboImage("build/tvscale/rows-saved.png")
+        // Taken out of the saved ones, the remote goes on to the one next to it.
+        val saved = { vm.homeRows.last().titles.map { it.key } }
+        val before = saved()
+        assertEquals(true, key in before)
+        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
+        settle()
+        assertEquals(before.drop(1), saved())
+        press(Key.DirectionCenter)
+        assertEquals(before[1].substringAfter(':'), opened.last().substringAfter('/'))
+    }
+
+    /** Without anything watched yet the remote starts on the first row that has something. */
     @Test
     @Config(qualifiers = TV)
     fun remoteHome() {
@@ -378,11 +416,12 @@ class ReadmeScreenshots {
         vm.store.activeProfileId = "demo"
         Demo.apply(vm, watching = Demo.watching)
         shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
-        compose.onNodeWithContentDescription("Stad van Glas").performTouchInput { longClick() }
+        val others = vm.homeRows.sumOf { row -> row.titles.count { it.key == "vod:2001" } }
+        compose.onAllNodesWithContentDescription("Stad van Glas")[0].performTouchInput { longClick() }
         settle()
         compose.onNodeWithText("Verwijderen").performClick()
         settle()
-        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(others) // only in the other rows
         assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
     }
 
@@ -661,6 +700,68 @@ class ReadmeScreenshots {
         shoot("phone-live") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
     }
 
+    // ---- Live TV with names and groups like a real provider's ----
+
+    private fun providerViewModel(): MainViewModel = demoViewModel().also { vm ->
+        vm.store.activeProfileId = "demo"
+        val groups = listOf("NL | Algemeen", "NL | Sport", "UK | Sports", "PPV Events", "AR | Maroc", "AR | Islamic", "IN | Hindi")
+        val names = listOf("NL | Lumen 1 FHD", "NL | Lumen 2 HD", "NL | Kade TV 4K", "NL | Horizon HEVC", "NL | Studio Noord ᴴᴰ", "NL | Lumen 3 SD", "NL | Polder TV [FHD]", "NL | Lumen 1 SD")
+            .map { 0 to it } + listOf(1 to "NL | Atlas Sport 1 FHD", 2 to "UK | Sprint Sport HD", 3 to "PPV 1 | Live: Bekerfinale", 4 to "MA | Al Aoula HD", 4 to "2M FHD", 5 to "AR | Makkah TV", 5 to "AR | Iqraa", 6 to "IN | Star HD")
+        Demo.apply(
+            vm, liveGroupsOverride = groups.mapIndexed { i, n -> Category("$i", n) },
+            channelsOverride = names.mapIndexed { i, (g, n) -> Demo.channels[i].copy(name = n, num = 4000 + i, categoryId = "$g") }
+        )
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteOwnGroups() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:nl"
+        val press = withRemote("own-groups") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+        compose.onAllNodesWithText("NL |", substring = true).assertCountEquals(0)
+        assertEquals(listOf("own:nl", "own:sport", "own:ppv", "own:ar"), vm.lineup.groups.map { it.categoryId })
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        compose.onRoot().captureRoboImage("build/tvscale/own-groups-full.png")
+        val last = vm.store.getLastChannel()!!
+        assertEquals("own:", last.first!!.take(4))
+        press(Key.DirectionUp) // next channel, in the same group
+        assertEquals(last.first, vm.store.getLastChannel()!!.first)
+        // Coming back opens the same group and channel.
+        assertEquals(last.first, vm.startSession()!!.groupId)
+        vm.chooseOwnGroups(false)
+        kotlinx.coroutines.runBlocking { vm.updateLineup() }
+        assertEquals(7, vm.lineup.groups.size)
+        vm.chooseOwnGroups(true)
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun ownGroupsArabic() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:ar"
+        shoot("own-groups-arabic", "build/tvscale") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun ownGroupsPhone() {
+        val vm = providerViewModel()
+        vm.lastLiveGroupId = "own:nl"
+        shoot("own-groups-phone", "build/tvscale") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+    }
+
+    @Test
+    fun searchListsEveryQualityOnce() {
+        val vm = providerViewModel()
+        val found = vm.searchableChannels(vm.lineup, vm.liveStreams, emptySet()).map { it.name }
+        assertEquals(1, found.count { it == "Lumen 1" })
+        assertTrue("Star" in found) // in none of the groups, still to be found
+        val sd = vm.liveStreams.first { it.name == "NL | Lumen 1 SD" }
+        assertEquals("own:nl" to 0, vm.sessionFor(sd).let { it.groupId to it.index })
+    }
+
     @Test
     @Config(qualifiers = PHONE)
     fun phoneMovies() {
@@ -792,7 +893,7 @@ private object Demo {
         )
     }
 
-    private val movieGroups = listOf("Uitgelicht", "Actie", "Drama", "Komedie", "Familie", "Thriller", "Documentaire")
+    private val movieGroups = listOf("Uitgelicht", "Actie", "Drama", "Komedie", "Familie", "Thriller", "Documentaire", "Bioscoop", "Blockbusters")
         .mapIndexed { i, name -> Category("m${i + 1}", name) }
 
     private val movieTitles = listOf(
@@ -812,11 +913,17 @@ private object Demo {
     )
 
     val movies: List<VodStream> = movieTitles.mapIndexed { i, t ->
-        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}")
-    }
+        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}", added = daysAgo(i))
+    } + listOf(
+        "Zonder Kompas", "De Tiende Etage", "Maanlicht op Zee", "Vuurproef", "Het Laatste Spoor", "Stormvogels", "De Klokkenluider", "Nulpunt"
+    ).mapIndexed { i, t -> VodStream(t, 2100 + i, "demo://poster/${i + 3}/$t", "m8", "mp4", "6.$i", added = daysAgo(i + 10)) } + listOf(
+        "Titanenstrijd", "Operatie Poolster", "De Grote Oversteek", "Koningen van Staal", "Planeet Negen", "Dubbelspion", "Het Verloren Rijk", "Breekpunt"
+    ).mapIndexed { i, t -> VodStream(t, 2200 + i, "demo://poster/${i + 7}/$t", "m9", "mp4", "8.$i", added = daysAgo(i + 40)) }
+
+    private fun daysAgo(days: Int) = System.currentTimeMillis() / 1000 - days * 86_400L
 
     val series: List<SeriesStream> = seriesTitles.mapIndexed { i, t ->
-        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
+        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1", added = daysAgo(i))
     }
 
     val watching: List<Watching> = listOf(
@@ -864,7 +971,7 @@ private object Demo {
         ))
     }
 
-    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList(), movie: Pair<Int, TitleInfo>? = null, openSeries: SeriesInfoResponse? = null) {
+    fun apply(vm: MainViewModel, liveGroupsOverride: List<Category>? = null, hidden: Set<String> = emptySet(), profiles: List<Profile>? = null, watching: List<Watching> = emptyList(), movie: Pair<Int, TitleInfo>? = null, openSeries: SeriesInfoResponse? = null, channelsOverride: List<LiveStream>? = null) {
         val nowSec = System.currentTimeMillis() / 1000
         val slot = nowSec - nowSec % 1800 // start of the current half hour
         val guide = channels.mapIndexed { i, ch ->
@@ -892,7 +999,7 @@ private object Demo {
             profile = Profile("demo", "Thuis", "https://demo.invalid", "demo", "demo"),
             user = UserInfo(username = "demo", status = "Active", expDate = (nowSec + 200L * 86400).toString()),
             liveGroups = liveGroupsOverride ?: liveGroups,
-            channels = channels,
+            channels = channelsOverride ?: channels,
             movieGroups = movieGroups,
             movies = movies,
             seriesGroups = seriesGroups,
