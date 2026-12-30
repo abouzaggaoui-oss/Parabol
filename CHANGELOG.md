@@ -1,5 +1,13 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.17.0
+
+- **Home in een nieuwe volgorde**: Aanbevolen films, Top 10 films van de week, Nieuwe films, Nieuwe series, Bioscoop, Opgeslagen video's en Blockbusters van de laatste 10 jaar.
+- **Aanbevolen films**: gekozen uit de groepen van de laatste vijf films die je keek, in plaats van uit één film.
+- **Scherpste beeld bij live tv**: dezelfde zender uit meerdere groepen wordt samengevoegd en Full HD gaat voor. Parabol meet het beeld ook echt: blijkt een zender minder scherp dan zijn naam belooft, dan volgt een scherpere versie, en die wordt onthouden.
+- **Zendernamen**: ook toevoegingen vóór of midden in de naam verdwijnen, zoals bij "4K-zendernaam".
+- **Tv-gids van een zender**: in de nieuwe stijl, per dag, met Terugkijken waar dat kan. Op tv nu ook met de afstandsbediening te doorlopen.
+
 ## Nieuw in v2.16.0
 
 - **Meer rijen op Home**: Bioscoop, Nieuwe films, Top 10 films van de week, Nieuwe series, Blockbusters en Opgeslagen video's. Groepen in je eigen taal gaan voor; verborgen groepen doen niet mee.

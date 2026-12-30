@@ -251,21 +251,21 @@ class ReadmeScreenshots {
         assertEquals(app.parabol.data.HomeRow.Kind.values().toList(), vm.homeRows.map { it.kind })
         val opened = mutableListOf<String>()
         val press = withRemote("rows-top") { HomeScreen(vm) { opened += it } }
-        repeat(2) { press(Key.DirectionDown); settle() } // because, cinema
-        press(Key.DirectionCenter)
-        assertEquals("movieDetail/2100", opened.last())
-        compose.onRoot().captureRoboImage("build/tvscale/rows-cinema.png")
-        repeat(2) { press(Key.DirectionDown); settle() } // new, top 10
+        repeat(2) { press(Key.DirectionDown); settle() } // recommended, top 10
         compose.onRoot().captureRoboImage("build/tvscale/rows-top10.png")
         val key = vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.TOP }.titles.first().key
         assertEquals(false, vm.isFavorite(key))
         compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
         settle()
         assertEquals(true, vm.isFavorite(key))
-        repeat(3) { press(Key.DirectionDown); settle() } // series, blockbusters, saved
+        repeat(3) { press(Key.DirectionDown); settle() } // new movies, new series, cinema
+        press(Key.DirectionCenter)
+        assertEquals("movieDetail/2100", opened.last())
+        press(Key.DirectionDown) // saved
+        settle()
         compose.onRoot().captureRoboImage("build/tvscale/rows-saved.png")
         // Taken out of the saved ones, the remote goes on to the one next to it.
-        val saved = { vm.homeRows.last().titles.map { it.key } }
+        val saved = { vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.SAVED }.titles.map { it.key } }
         val before = saved()
         assertEquals(true, key in before)
         compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
@@ -290,13 +290,11 @@ class ReadmeScreenshots {
     fun suggestionsSkipHiddenGroups() {
         val vm = demoViewModel()
         Demo.apply(vm, watching = Demo.watching)
-        assertEquals("Stad van Glas", vm.because!!.title)
-        assertEquals(15, vm.because!!.titles.size)
+        val recommended = { vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.RECOMMENDED }.titles }
+        assertEquals(15, recommended().size)
+        assertTrue(recommended().all { it.key.startsWith("vod:") && it.key != "vod:2001" })
         Demo.apply(vm, watching = Demo.watching, hidden = setOf("vod:m1"))
-        assertEquals("Dossier Delta", vm.because!!.title)
-        assertEquals(true, vm.because!!.titles.none { it.key in setOf("series:3002", "series:3009") })
-        Demo.apply(vm, watching = Demo.watching, hidden = setOf("vod:m1", "series:s1"))
-        assertEquals(null, vm.because)
+        assertTrue(recommended().none { it.group == "vod:m1" })
     }
 
     @Test
@@ -365,7 +363,7 @@ class ReadmeScreenshots {
         settle()
         compose.onRoot().captureRoboImage("build/tvscale/watching-tv-below.png")
         press(Key.DirectionCenter)
-        assertEquals("movieDetail/" + vm.because!!.titles.first().key.removePrefix("vod:"), opened.last())
+        assertEquals("movieDetail/" + vm.homeRows.first().titles.first().key.removePrefix("vod:"), opened.last())
     }
 
     /** Holding OK asks to remove a title; letting go of the button must not answer that question. */
@@ -753,6 +751,53 @@ class ReadmeScreenshots {
     }
 
     @Test
+    fun aSharperVersionIsFoundAndRemembered() {
+        val vm = providerViewModel()
+        val (fhd, sd) = listOf("NL | Lumen 1 FHD", "NL | Lumen 1 SD").map { n -> vm.liveStreams.first { it.name == n }.streamId }
+        vm.store.setHeights(emptyMap())
+        assertEquals(listOf(fhd, sd), vm.versions(sd))
+        assertEquals("SD won't be better", null, vm.sharperVersion(fhd, 720, emptySet()))
+        assertEquals("but this is", fhd, vm.sharperVersion(sd, 576, emptySet()))
+        assertEquals(null, vm.sharperVersion(sd, 576, setOf(fhd)))
+        assertEquals("the name was wrong", sd, vm.sharperVersion(sd, 1080, emptySet()).let { vm.versions(fhd).first() })
+        assertEquals(mapOf(fhd to 720, sd to 1080), vm.store.getHeights())
+        vm.store.setHeights(emptyMap())
+    }
+
+    // ---- Guide of one channel ----
+
+    private fun guideViewModel() = demoViewModel().also { vm ->
+        vm.showDemoGuide(vm.epgCache[1000]!!.listings.let { l ->
+            // yesterday as well
+            l.map { it.copy(startTimestamp = (it.startSeconds(0) - 86_400).toString(), stopTimestamp = (it.stopSeconds(0) - 86_400).toString()) } + l
+        })
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun guidePhone() {
+        val vm = guideViewModel()
+        shoot("epg-phone", "build/tvscale") { app.parabol.ui.EpgScreen(vm, 1000, onBack = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteGuideOfOneChannel() {
+        val vm = guideViewModel()
+        var back = 0
+        val press = withRemote("epg-tv") { app.parabol.ui.EpgScreen(vm, 1000, onBack = { back++ }) }
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        settle()
+        compose.onRoot().captureRoboImage("build/tvscale/epg-tv-open.png")
+        repeat(3) { press(Key.DirectionUp) } // into yesterday, which can be watched back
+        settle()
+        compose.onRoot().captureRoboImage("build/tvscale/epg-tv-back.png")
+        press(Key.DirectionCenter)
+        assertEquals(PlayerActivity::class.java.name, org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity.component!!.className)
+    }
+
+    @Test
     fun searchListsEveryQualityOnce() {
         val vm = providerViewModel()
         val found = vm.searchableChannels(vm.lineup, vm.liveStreams, emptySet()).map { it.name }
@@ -918,7 +963,7 @@ private object Demo {
         "Zonder Kompas", "De Tiende Etage", "Maanlicht op Zee", "Vuurproef", "Het Laatste Spoor", "Stormvogels", "De Klokkenluider", "Nulpunt"
     ).mapIndexed { i, t -> VodStream(t, 2100 + i, "demo://poster/${i + 3}/$t", "m8", "mp4", "6.$i", added = daysAgo(i + 10)) } + listOf(
         "Titanenstrijd", "Operatie Poolster", "De Grote Oversteek", "Koningen van Staal", "Planeet Negen", "Dubbelspion", "Het Verloren Rijk", "Breekpunt"
-    ).mapIndexed { i, t -> VodStream(t, 2200 + i, "demo://poster/${i + 7}/$t", "m9", "mp4", "8.$i", added = daysAgo(i + 40)) }
+    ).mapIndexed { i, t -> VodStream(t, 2200 + i, "demo://poster/${i + 7}/$t", "m9", "mp4", "8.$i", added = daysAgo(i + 40), year = "2023") }
 
     private fun daysAgo(days: Int) = System.currentTimeMillis() / 1000 - days * 86_400L
 

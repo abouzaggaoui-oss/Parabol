@@ -159,7 +159,7 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
         }
         composable("epg/{streamId}") { backStack ->
             val id = backStack.arguments?.getString("streamId")?.toIntOrNull() ?: return@composable
-            EpgScreen(vm = vm, streamId = id)
+            EpgScreen(vm = vm, streamId = id, onBack = { nav.popBackStack() })
         }
         composable("settings") {
             SettingsScreen(

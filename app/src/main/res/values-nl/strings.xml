@@ -158,7 +158,6 @@
     <string name="search_hint_remote">Druk op de microfoonknop van je afstandsbediening en zeg wat je zoekt, of typ het.</string>
     <string name="title_quality_reading">Beeld en geluid ophalen…</string>
     <string name="watching_empty">Films en series die je start, komen hier te staan. Zo ga je verder waar je was.</string>
-    <string name="because_title">Omdat je %1$s keek</string>
     <string name="picture_title">Beeldformaat</string>
     <string name="picture_original">Origineel</string>
     <string name="picture_fill">Schermvullend (randen vallen weg)</string>
@@ -194,7 +193,8 @@
     <string name="row_new_movies">Nieuwe films</string>
     <string name="row_top">Top 10 films van de week</string>
     <string name="row_new_series">Nieuwe series</string>
-    <string name="row_blockbusters">Blockbusters</string>
+    <string name="row_recommended">Aanbevolen films</string>
+    <string name="row_blockbusters">Blockbusters van de laatste 10 jaar</string>
     <string name="row_saved">Opgeslagen video\'s</string>
     <string name="saved_add_hint">Houd OK ingedrukt om op te slaan</string>
     <string name="saved_remove_hint">Opgeslagen. Houd OK ingedrukt om te verwijderen</string>

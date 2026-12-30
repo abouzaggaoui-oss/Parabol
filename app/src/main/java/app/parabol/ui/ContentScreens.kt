@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import app.parabol.MainViewModel
 import app.parabol.R
-import app.parabol.data.ChannelName
 import app.parabol.data.EpgListing
 import app.parabol.data.LiveStream
 import app.parabol.data.SeriesStream
@@ -50,116 +49,6 @@ fun formatEpochTime(epochSeconds: Long): String {
     if (epochSeconds <= 0L) return ""
     return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochSeconds * 1000))
 }
-
-// ---------------- EPG (TV guide) ----------------
-
-@Composable
-fun EpgScreen(vm: MainViewModel, streamId: Int) {
-    LaunchedEffect(streamId) { vm.loadFullEpg(streamId) }
-    val context = LocalContext.current
-
-    val channel = vm.liveStreams.firstOrNull { it.streamId == streamId }
-    val listings = vm.fullEpg
-
-    Column(Modifier.fillMaxSize()) {
-        Text(
-            text = channel?.name?.let(ChannelName::clean).orEmpty() + " — " + stringResource(R.string.epg_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(16.dp)
-        )
-        when {
-            vm.epgLoading || listings == null -> LoadingBox()
-            listings.isEmpty() -> EmptyBox(stringResource(R.string.epg_empty))
-            else -> {
-                val nowSeconds = System.currentTimeMillis() / 1000
-                val offset = vm.epgOffsetHours
-                val sorted = remember(listings) {
-                    listings.sortedBy { it.startSeconds(0) }
-                }
-                // Open the guide at the programme that is on now, instead of days in the past.
-                val listState = rememberLazyListState()
-                LaunchedEffect(sorted, offset) {
-                    val nowIndex = sorted.indexOfFirst { it.stopSeconds(offset) >= nowSeconds }
-                    if (nowIndex > 0) listState.scrollToItem(nowIndex)
-                }
-
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(sorted.size) { index ->
-                        val item = sorted[index]
-                        val start = item.startSeconds(offset)
-                        val stop = item.stopSeconds(offset)
-                        val isNow = start <= nowSeconds && stop >= nowSeconds
-                        val isPast = stop < nowSeconds
-
-                        val catchupAvailable = isPast && channel != null && channel.hasCatchup &&
-                                (nowSeconds - start) <= channel.catchupDurationDays.toLong() * 86400
-
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isNow)
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                else MaterialTheme.colorScheme.surface
-                            )
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = formatEpochTime(start) + " – " + formatEpochTime(stop),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    if (isNow) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            stringResource(R.string.epg_now).uppercase(),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                Text(
-                                    item.title,
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                if (item.description.isNotBlank()) {
-                                    Text(
-                                        item.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (catchupAvailable && channel != null) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Button(onClick = {
-                                        val url = vm.catchupUrl(
-                                            streamId,
-                                            item.start,
-                                            start,
-                                            ((stop - start) / 60).toInt().coerceAtLeast(1)
-                                        )
-                                        playSingle(context, url, item.title)
-                                    }) {
-                                        Text(stringResource(R.string.catchup_watch))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 
 // ---------------- Shared components ----------------
 

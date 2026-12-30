@@ -17,17 +17,11 @@ data class Title(
     val year: Int? get() = TitleYear.of(name, date)
 }
 
-/** The row "Because you watched [title]" on Home. */
-data class Because(val title: String, val titles: List<Title>)
-
-/**
- * Finds something like what was watched last: titles from the same group of the provider, and for
- * series with the same genres first (movie lists carry no genre).
- */
+/** Finds movies like the ones watched lately: from the same groups of the provider, the better rated ones first. */
 object Suggestions {
     private const val MAX = 15
-    /** With fewer than this a row is not worth showing. */
-    private const val MIN = 3
+    /** How many of the movies watched last count. */
+    private const val SOURCES = 5
     private const val GOOD = 6.0
     private val adult = Regex("(^|[^a-z])(xxx|adults?|erotic\\w*|erotiek|porn\\w*|sex|18\\s?\\+|\\+\\s?18)([^a-z]|$)", RegexOption.IGNORE_CASE)
 
@@ -35,37 +29,33 @@ object Suggestions {
     fun isAdult(name: String) = adult.containsMatchIn(name)
 
     /**
-     * [watched] has the last one first; when that gives nothing, the one before it is tried.
-     * [titles] holds only what may be shown. [seed] keeps the order the same until it changes.
+     * [watched] has the last one first; the movies take turns, so the row isn't about one of them only.
+     * [movies] holds only what may be shown. [seed] keeps the order the same until it changes. [more]
+     * fills the row when too little was watched.
      */
-    fun because(watched: List<Watching>, titles: List<Title>, seed: Long): Because? {
+    fun movies(watched: List<Watching>, movies: List<Title>, seed: Long, more: List<Title> = emptyList()): List<Title> {
         val keys = watched.mapTo(HashSet()) { it.key }
-        val seen = titles.filter { it.key in keys }.associateBy { it.key }
+        val seen = movies.filter { it.key in keys }.associateBy { it.key }
         val seenNames = watched.mapTo(HashSet()) { plain(it.title) }
-        for (item in watched) {
-            val source = seen[item.key]?.takeIf { it.group != null && !isAdult(it.name) } ?: continue
-            val kind = item.key.substringBefore(':')
-            val genres = genres(source.genre)
-            val found = titles.filter { it.group == source.group && it.key.startsWith("$kind:") && it.key !in keys }
-                .shuffled(Random(seed + item.key.hashCode()))
-                .sortedWith(
-                    compareByDescending<Title> { t -> genres(t.genre).count { it in genres } }
-                        .thenByDescending { (it.score ?: 0.0) in GOOD..10.0 }
-                )
-                .asSequence()
-                .filter { !isAdult(it.name) && plain(it.name) !in seenNames }
-                // The same movie often comes in several languages and qualities at once.
-                .distinctBy { plain(it.name) }
-                .take(MAX).toList()
-            if (found.size >= MIN) return Because(TitleText.clean(source.name), found)
+        val groups = watched.mapNotNull { seen[it.key] }.filter { it.group != null && !isAdult(it.name) }.take(SOURCES).map { it.group }
+        val byGroup = movies.filter { it.group in groups }.groupBy { it.group }
+        // Twice the same group: twice as many from it.
+        val lists = byGroup.mapValues { (group, titles) ->
+            titles.shuffled(Random(seed + group.hashCode())).sortedByDescending { (it.score ?: 0.0) in GOOD..10.0 }.iterator()
         }
-        return null
+        val names = HashSet(seenNames)
+        fun fits(title: Title) = !isAdult(title.name) && title.key !in keys && names.add(plain(title.name))
+        val found = ArrayList<Title>()
+        while (found.size < MAX && lists.values.any { it.hasNext() }) {
+            for (group in groups) {
+                val list = lists.getValue(group)
+                while (list.hasNext()) { val title = list.next(); if (fits(title)) { found += title; break } }
+            }
+        }
+        return (found + more.shuffled(Random(seed)).asSequence().filter(::fits).take((MAX - found.size).coerceAtLeast(0))).take(MAX)
     }
 
     private fun plain(name: String) = TitleText.clean(name).lowercase()
-
-    private fun genres(text: String?): Set<String> =
-        text.orEmpty().lowercase().split(',', '/', '|', '&').map { it.trim() }.filterTo(HashSet()) { it.isNotEmpty() }
 }
 
 /** Text that some providers send as a list. Anything else counts as unknown instead of failing the whole list. */

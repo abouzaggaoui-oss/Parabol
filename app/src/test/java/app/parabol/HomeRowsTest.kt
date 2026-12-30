@@ -25,7 +25,7 @@ class HomeRowsTest {
 
     @Test fun providersOwnGroups() {
         val groups = mapOf("1" to "NL | Films", "2" to "NL | BIOSCOOP", "3" to "Blockbusters", "4" to "Top 10 deze week")
-        val movies = (1..4).map { movie(it, "Bios $it", "2", days = it) } + (11..14).map { movie(it, "Knal $it", "3") } +
+        val movies = (1..4).map { movie(it, "Bios $it", "2", days = it) } + (11..14).map { movie(it, "Knal $it", "3", year = 2020) } + movie(15, "Oude knal", "3", year = 2015) + movie(16, "Wie weet", "3") +
             (21..32).map { movie(it, "Top $it", "4", days = 50 - it) }
         val rows = rows(groups, movies)
         assertEquals(listOf(1, 2, 3, 4), rows[Kind.CINEMA])
@@ -49,7 +49,7 @@ class HomeRowsTest {
         val new = (11..14).map { movie(it, "Nieuw $it", days = it, year = 2026) }
         assertEquals(listOf(11, 12, 13, 14), rows(mapOf("1" to "Films"), old + new)[Kind.NEW_MOVIES])
         assertEquals("nothing better", 1, rows(mapOf("1" to "Films"), old)[Kind.NEW_MOVIES]!!.first())
-        assertTrue("no dates, no row", rows(mapOf("1" to "Films"), (1..5).map { Title("vod:$it", "F $it", null, "1", 8.0) }).isEmpty())
+        assertTrue("no dates, nothing new", rows(mapOf("1" to "Films"), (1..5).map { Title("vod:$it", "F $it", null, "1", 8.0) }).keys == setOf(Kind.RECOMMENDED))
     }
 
     @Test fun topTenIsTheSameAllWeek() {
@@ -63,10 +63,10 @@ class HomeRowsTest {
     }
 
     @Test fun knownBlockbusters() {
-        listOf("NL | Avengers: Endgame (2019) 4K", "Fast & Furious 7", "Harry Potter and the Philosopher’s Stone", "SPIDER-MAN: No Way Home", "2012 (2009)")
+        listOf("NL | Avengers: Endgame (2019) 4K", "Fast & Furious 9", "Pirates of the Caribbean: Salazar’s Revenge", "SPIDER-MAN: No Way Home", "1917")
             .forEach { assertTrue(it, Blockbusters.has(movie(1, it))) }
         listOf("Avatar Kids", "Op zoek naar Titanic", "").forEach { assertTrue(it, !Blockbusters.has(movie(1, it))) }
-        val movies = listOf("Titanic", "NL | Titanic 4K", "Barbie", "Skyfall", "Onbekend").mapIndexed { i, n -> movie(i + 1, n) }
+        val movies = listOf("Joker", "NL | Joker 4K", "Barbie", "Dune (2021)", "Titanic", "Onbekend", "Dune (1984)", "De Leeuwenkoning", "Wonder Woman (1975)").mapIndexed { i, n -> movie(i + 1, n) }
         assertEquals(setOf(1, 3, 4), rows(mapOf("1" to "Films"), movies)[Kind.BLOCKBUSTERS]!!.toSet())
     }
 
