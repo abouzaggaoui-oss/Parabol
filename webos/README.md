@@ -8,7 +8,7 @@ LG laat apps van buiten de LG-winkel alleen toe in de ontwikkelaarsmodus.
 
 1. Maak een gratis account op [webostv.developer.lge.com](https://webostv.developer.lge.com).
 2. Installeer op de tv de app **Developer Mode** uit de LG-winkel, log in en zet **Dev Mode Status** en daarna **Key Server** aan. De tv start opnieuw op.
-3. Installeer op je computer [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases), voeg de tv toe en installeer het `.ipk`-bestand.
+3. Installeer op je computer [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases), voeg de tv toe en installeer het `.ipk`-bestand uit de map [download](download).
 
 De ontwikkelaarsmodus verloopt na een tijd. Verleng hem op tijd in de app Developer Mode; anders verwijdert de tv Parabol.
 
