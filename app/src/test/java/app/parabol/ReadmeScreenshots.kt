@@ -237,7 +237,41 @@ class ReadmeScreenshots {
         shoot("settings-phone", "build/tvscale") { SettingsScreen(vm, onBack = {}, onLogout = {}, onManageGroups = {}, onLicenses = {}) }
     }
 
-    /** Without anything watched yet there is only the menu. */
+    /** The rows below each other, each with a remote; saving one shows up in the last row. */
+    @Test
+    @Config(qualifiers = TV)
+    fun remoteHomeRows() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        Demo.apply(vm, watching = Demo.watching)
+        assertEquals(app.parabol.data.HomeRow.Kind.values().toList(), vm.homeRows.map { it.kind })
+        val opened = mutableListOf<String>()
+        val press = withRemote("rows-top") { HomeScreen(vm) { opened += it } }
+        repeat(2) { press(Key.DirectionDown); settle() } // because, cinema
+        press(Key.DirectionCenter)
+        assertEquals("movieDetail/2100", opened.last())
+        compose.onRoot().captureRoboImage("build/tvscale/rows-cinema.png")
+        repeat(2) { press(Key.DirectionDown); settle() } // new, top 10
+        compose.onRoot().captureRoboImage("build/tvscale/rows-top10.png")
+        val key = vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.TOP }.titles.first().key
+        assertEquals(false, vm.isFavorite(key))
+        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
+        settle()
+        assertEquals(true, vm.isFavorite(key))
+        repeat(3) { press(Key.DirectionDown); settle() } // series, blockbusters, saved
+        compose.onRoot().captureRoboImage("build/tvscale/rows-saved.png")
+        // Taken out of the saved ones, the remote goes on to the one next to it.
+        val saved = { vm.homeRows.last().titles.map { it.key } }
+        val before = saved()
+        assertEquals(true, key in before)
+        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
+        settle()
+        assertEquals(before.drop(1), saved())
+        press(Key.DirectionCenter)
+        assertEquals(before[1].substringAfter(':'), opened.last().substringAfter('/'))
+    }
+
+    /** Without anything watched yet the remote starts on the first row that has something. */
     @Test
     @Config(qualifiers = TV)
     fun remoteHome() {
@@ -378,11 +412,12 @@ class ReadmeScreenshots {
         vm.store.activeProfileId = "demo"
         Demo.apply(vm, watching = Demo.watching)
         shoot("watching-phone", "build/tvscale") { HomeScreen(vm) {} }
-        compose.onNodeWithContentDescription("Stad van Glas").performTouchInput { longClick() }
+        val others = vm.homeRows.sumOf { row -> row.titles.count { it.key == "vod:2001" } }
+        compose.onAllNodesWithContentDescription("Stad van Glas")[0].performTouchInput { longClick() }
         settle()
         compose.onNodeWithText("Verwijderen").performClick()
         settle()
-        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Stad van Glas").assertCountEquals(others) // only in the other rows
         assertEquals(listOf("series:3002", "series:3009"), vm.store.getWatching().map { it.key })
     }
 
@@ -792,7 +827,7 @@ private object Demo {
         )
     }
 
-    private val movieGroups = listOf("Uitgelicht", "Actie", "Drama", "Komedie", "Familie", "Thriller", "Documentaire")
+    private val movieGroups = listOf("Uitgelicht", "Actie", "Drama", "Komedie", "Familie", "Thriller", "Documentaire", "Bioscoop", "Blockbusters")
         .mapIndexed { i, name -> Category("m${i + 1}", name) }
 
     private val movieTitles = listOf(
@@ -812,11 +847,17 @@ private object Demo {
     )
 
     val movies: List<VodStream> = movieTitles.mapIndexed { i, t ->
-        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}")
-    }
+        VodStream(t, 2000 + i, "demo://poster/$i/$t", "m1", "mp4", "7.${i % 9}", added = daysAgo(i))
+    } + listOf(
+        "Zonder Kompas", "De Tiende Etage", "Maanlicht op Zee", "Vuurproef", "Het Laatste Spoor", "Stormvogels", "De Klokkenluider", "Nulpunt"
+    ).mapIndexed { i, t -> VodStream(t, 2100 + i, "demo://poster/${i + 3}/$t", "m8", "mp4", "6.$i", added = daysAgo(i + 10)) } + listOf(
+        "Titanenstrijd", "Operatie Poolster", "De Grote Oversteek", "Koningen van Staal", "Planeet Negen", "Dubbelspion", "Het Verloren Rijk", "Breekpunt"
+    ).mapIndexed { i, t -> VodStream(t, 2200 + i, "demo://poster/${i + 7}/$t", "m9", "mp4", "8.$i", added = daysAgo(i + 40)) }
+
+    private fun daysAgo(days: Int) = System.currentTimeMillis() / 1000 - days * 86_400L
 
     val series: List<SeriesStream> = seriesTitles.mapIndexed { i, t ->
-        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1")
+        SeriesStream(t, 3000 + i, "demo://poster/${i + 5}/$t", "s1", added = daysAgo(i))
     }
 
     val watching: List<Watching> = listOf(

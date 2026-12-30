@@ -263,6 +263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         watching = emptyList()
         watched = emptyList()
         because = null
+        homeRows = emptyList()
     }
 
     override fun onCleared() = store.unregisterListener(watchingListener)
@@ -471,21 +472,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Titles like the one watched last; null when there is nothing to go by. */
     var because by mutableStateOf<Because?>(null); private set
 
-    suspend fun updateBecause() {
-        because = withContext(Dispatchers.Default) { findBecause() }
+    /** The other rows of posters on Home. */
+    var homeRows by mutableStateOf<List<HomeRow>>(emptyList()); private set
+
+    /** Fills Home, away from the screen's own thread: a provider can list tens of thousands of titles. */
+    suspend fun updateHome() {
+        val (rows, titles) = withContext(Dispatchers.Default) { findHome() }
+        homeRows = rows
+        because = titles
     }
 
-    private fun findBecause(): Because? {
-        // Before this was remembered, only the unfinished ones are known.
-        val seen = (watched + watching).distinctBy { it.key }
-        if (seen.isEmpty()) return null
+    private fun findHome(): Pair<List<HomeRow>, Because?> {
         val vod = suitableGroups("vod", vodCategories)
         val series = suitableGroups("series", seriesCategories)
-        val titles = vodStreams.filter { it.categoryId in vod }
-            .map { Title("vod:${it.streamId}", it.name, it.streamIcon, it.categoryId, it.rating?.toDoubleOrNull()) } +
-            seriesList.filter { it.categoryId in series }
-                .map { Title("series:${it.seriesId}", it.name, it.cover, it.categoryId, it.rating?.toDoubleOrNull(), it.genre) }
-        return Suggestions.because(seen, titles, seed = System.currentTimeMillis() / 86_400_000L) // other titles every day
+        fun title(it: VodStream) =
+            Title("vod:${it.streamId}", it.name, it.streamIcon, "vod:${it.categoryId}", it.rating?.toDoubleOrNull(), added = it.added, date = it.year)
+        fun title(it: SeriesStream) = Title(
+            "series:${it.seriesId}", it.name, it.cover, "series:${it.categoryId}", it.rating?.toDoubleOrNull(), it.genre, it.added,
+            listOfNotNull(it.releaseDate, it.releaseDate2).joinToString(" ")
+        )
+        val movieTitles = vodStreams.filter { it.categoryId in vod }.map(::title)
+        val seriesTitles = seriesList.filter { it.categoryId in series }.map(::title)
+        val saved = favorites
+        val savedTitles = (vodStreams.filter { "vod:${it.streamId}" in saved }.map(::title) +
+            seriesList.filter { "series:${it.seriesId}" in saved }.map(::title)).distinctBy { it.key }
+        // A group of movies and one of series can have the same number.
+        val names = vodCategories.filter { it.categoryId in vod }.associate { "vod:${it.categoryId}" to it.categoryName } +
+            seriesCategories.filter { it.categoryId in series }.associate { "series:${it.categoryId}" to it.categoryName }
+        // Before this was remembered, only the unfinished ones are known.
+        val seen = (watched + watching).distinctBy { it.key }
+        return HomeRows(names).rows(movieTitles, seriesTitles, savedTitles) to
+            // other titles every day
+            Suggestions.because(seen, movieTitles + seriesTitles, seed = System.currentTimeMillis() / 86_400_000L)
     }
 
     /** Groups to suggest titles from: not hidden and not for adults. */
@@ -614,7 +632,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         seriesInfo = openSeries
         hiddenGroups = hiddenKeys
         watched = emptyList()
-        because = findBecause()
+        findHome().let { (rows, titles) -> homeRows = rows; because = titles }
         epgOffsetHours = 0
         epgCache.clear()
         val now = System.currentTimeMillis()

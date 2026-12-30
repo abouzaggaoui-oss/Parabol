@@ -190,4 +190,12 @@
     <string name="switch_on">On</string>
     <string name="switch_off">Off</string>
     <string name="watching_hold_hint">Hold OK to remove</string>
+    <string name="row_cinema">In cinemas</string>
+    <string name="row_new_movies">New movies</string>
+    <string name="row_top">Top 10 movies of the week</string>
+    <string name="row_new_series">New series</string>
+    <string name="row_blockbusters">Blockbusters</string>
+    <string name="row_saved">Saved videos</string>
+    <string name="saved_add_hint">Hold OK to save</string>
+    <string name="saved_remove_hint">Saved. Hold OK to remove</string>
 </resources>

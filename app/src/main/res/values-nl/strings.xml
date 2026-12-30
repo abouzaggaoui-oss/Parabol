@@ -190,4 +190,12 @@
     <string name="switch_on">Aan</string>
     <string name="switch_off">Uit</string>
     <string name="watching_hold_hint">Houd OK ingedrukt om te verwijderen</string>
+    <string name="row_cinema">Bioscoop</string>
+    <string name="row_new_movies">Nieuwe films</string>
+    <string name="row_top">Top 10 films van de week</string>
+    <string name="row_new_series">Nieuwe series</string>
+    <string name="row_blockbusters">Blockbusters</string>
+    <string name="row_saved">Opgeslagen video\'s</string>
+    <string name="saved_add_hint">Houd OK ingedrukt om op te slaan</string>
+    <string name="saved_remove_hint">Opgeslagen. Houd OK ingedrukt om te verwijderen</string>
 </resources>

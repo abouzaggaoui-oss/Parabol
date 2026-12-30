@@ -62,7 +62,11 @@ data class VodStream(
     @SerializedName("container_extension") val containerExtension: String? = null,
     @SerializedName("rating") val rating: String? = null,
     /** Full stream link (M3U accounts). */
-    @SerializedName("direct_source") val directSource: String? = null
+    @SerializedName("direct_source") val directSource: String? = null,
+    /** When the provider added it; 0 when unknown. */
+    @SerializedName("added") @JsonAdapter(EpochAdapter::class) val added: Long = 0,
+    /** Often missing; read by [TitleYear]. */
+    @SerializedName("year") @JsonAdapter(TextOrListAdapter::class) val year: String? = null
 )
 
 // ---------- Series ----------
@@ -75,7 +79,12 @@ data class SeriesStream(
     @SerializedName("plot") val plot: String? = null,
     @SerializedName("rating") val rating: String? = null,
     /** "Crime, Drama"; often missing. */
-    @SerializedName("genre") @JsonAdapter(TextOrListAdapter::class) val genre: String? = null
+    @SerializedName("genre") @JsonAdapter(TextOrListAdapter::class) val genre: String? = null,
+    /** When it was added or got a new episode; 0 when unknown. */
+    @SerializedName(value = "last_modified", alternate = ["added"]) @JsonAdapter(EpochAdapter::class) val added: Long = 0,
+    // Providers fill one of these, or none; read by TitleYear.
+    @SerializedName(value = "releaseDate", alternate = ["releasedate"]) @JsonAdapter(TextOrListAdapter::class) val releaseDate: String? = null,
+    @SerializedName("release_date") @JsonAdapter(TextOrListAdapter::class) val releaseDate2: String? = null
 )
 
 data class SeriesInfoResponse(

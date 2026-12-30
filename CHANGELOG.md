@@ -1,5 +1,10 @@
 # Wijzigingen (Android)
 
+## Nog niet uitgebracht
+
+- **Meer rijen op Home**: Bioscoop, Nieuwe films, Top 10 films van de week, Nieuwe series, Blockbusters en Opgeslagen video's. Groepen in je eigen taal gaan voor; verborgen groepen doen niet mee.
+- **Opslaan vanaf Home**: houd OK ingedrukt op een poster om hem op te slaan bij je favorieten.
+
 ## Nieuw in v2.14.0
 
 - **Nieuwe instellingenpagina**: op tv staan de onderwerpen links en de instellingen rechts; op de telefoon staat alles onder elkaar. Technische gegevens zijn ingeklapt.
