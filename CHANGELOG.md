@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Nog niet uitgebracht
+## Nieuw in v2.17.0
 
 - **Home in een nieuwe volgorde**: Aanbevolen films, Top 10 films van de week, Nieuwe films, Nieuwe series, Bioscoop, Opgeslagen video's en Blockbusters van de laatste 10 jaar.
 - **Aanbevolen films**: gekozen uit de groepen van de laatste vijf films die je keek, in plaats van uit één film.
