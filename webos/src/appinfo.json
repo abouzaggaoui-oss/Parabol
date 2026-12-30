@@ -1,0 +1,15 @@
+{
+  "id": "app.parabol.tv",
+  "version": "__VERSION__",
+  "vendor": "Parabol",
+  "type": "web",
+  "main": "index.html",
+  "title": "Parabol",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#0B0C14",
+  "iconColor": "#0B0C14",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

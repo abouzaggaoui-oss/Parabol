@@ -1,0 +1,17 @@
+{
+  "name": "parabol-webos",
+  "private": true,
+  "version": "2.17.0",
+  "description": "Parabol for LG TVs (webOS)",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.js",
+    "package": "node build.js && ares-package --no-minify dist service -o out"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2"
+  }
+}
