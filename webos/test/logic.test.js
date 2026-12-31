@@ -70,12 +70,9 @@ test('rows on Home', () => {
   for (let i = 1; i <= 20; i++) movies.push(movie(i, 'Film ' + i, 'vod:1', { days: i, year: 2026, score: 5 + i / 10 }));
   for (let i = 31; i <= 34; i++) movies.push(movie(i, 'Bios ' + i, 'vod:2', { days: i }));
   for (let i = 41; i <= 80; i++) movies.push(movie(i, 'Ver ' + i, 'vod:3', { days: 0, score: 9 }));
-  ['Joker (2019)', 'Barbie', 'Oppenheimer', 'Titanic', 'De Leeuwenkoning (1994)'].forEach((n, i) => movies.push(movie(90 + i, n, 'vod:1', { days: 300 })));
-  const rows = HomeRows.build({ groups, movies, series: [], saved: [movies[0]], watched: [{ key: 'vod:1', title: 'Film 1' }], now });
-  assert.deepEqual(rows.map((r) => r.kind), ['recommended', 'top', 'newMovies', 'cinema', 'saved', 'blockbusters']);
+  const rows = HomeRows.build({ groups, movies, watched: [{ key: 'vod:1', title: 'Film 1' }], now });
+  assert.deepEqual(rows.map((r) => r.kind), ['recommended', 'newMovies']);
   const row = (k) => rows.find((r) => r.kind === k).titles;
   assert.ok(row('recommended').length === 15 && row('recommended').every((t) => t.key !== 'vod:1' && t.group === 'vod:1'));
-  assert.ok(row('top').length === 10 && row('top').every((t) => t.group !== 'vod:3'));
   assert.equal(row('newMovies')[0].name, 'Film 1');
-  assert.deepEqual(row('blockbusters').map((t) => t.name).sort(), ['Barbie', 'Joker (2019)', 'Oppenheimer']);
 });

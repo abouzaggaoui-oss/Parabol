@@ -30,6 +30,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var snapshot: ContentSnapshot? = null
     private var loadToken = 0
 
+    /** Last time's Home is being read; takes a moment. */
+    var readingHome by mutableStateOf(false); private set
     /** True while the stored lists are being read (Home shows that instead of "Loading content"). */
     var readingStored by mutableStateOf(false); private set
     /** What the last start did (read from the device, downloaded, saved), shown under "About Parabol". */
@@ -109,7 +111,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         refreshProfiles()
         store.registerListener(watchingListener)
-        // The app always starts on the account screen; the chosen account is opened from there.
+    }
+
+    /** With a single account there is nothing to choose, so it opens by itself. */
+    fun openOnlyAccount() {
+        if (!isLoggedIn) profiles.singleOrNull()?.let { switchProfile(it.id) }
     }
 
     private fun refreshProfiles() {
@@ -263,6 +269,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         watching = emptyList()
         watched = emptyList()
         homeRows = emptyList()
+        readingHome = false
     }
 
     override fun onCleared() = store.unregisterListener(watchingListener)
@@ -297,9 +304,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Shows the content kept on the device right away, then fetches only what is missing:
      * visible groups that were never loaded (new groups, or a group switched on in
      * "Manage groups"). [force] ("Refresh content") fetches all visible groups again.
-     * Movies and series are also fetched again once a day, so new ones turn up by themselves.
+     * [titles]: fetch the movies and series again too, see [refreshOldTitles].
      */
-    fun loadAll(force: Boolean = false) {
+    fun loadAll(force: Boolean = false, titles: Boolean = false) {
         val profile0 = store.activeProfile() ?: return
         if (force && profile0.isM3u) {
             // "Refresh content" for a playlist: read the playlist (and guide) again.
@@ -319,18 +326,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 readingStored = true
                 val t0 = System.currentTimeMillis()
                 val id = profile.id
+                // Home as it was last time, before the much larger lists it was made from.
+                if (homeRows.isEmpty()) {
+                    readingHome = true
+                    homeRows = withContext(Dispatchers.IO) { contentCache.loadHome(id) }
+                    readingHome = false
+                }
                 val cats = withContext(Dispatchers.IO) { contentCache.loadGroups(id) }
                 cats?.first?.takeIf { it.isNotEmpty() }?.let { liveCategories = it }
                 cats?.second?.takeIf { it.isNotEmpty() }?.let { vodCategories = it }
                 cats?.third?.takeIf { it.isNotEmpty() }?.let { seriesCategories = it }
-                val liveMap = withContext(Dispatchers.IO) { contentCache.loadLive(id) }
-                liveMap?.let { liveStreams = it.values.flatten() }
+                val (liveMap, liveList) = withContext(Dispatchers.IO) { contentCache.loadLive(id).let { it to it?.values?.flatten() } }
+                liveList?.let { liveStreams = it }
                 val (vodMap, seriesMap) = coroutineScope {
-                    val v = async(Dispatchers.IO) { contentCache.loadVod(id) }
-                    val s = async(Dispatchers.IO) { contentCache.loadSeries(id) }
-                    v.await()?.let { vodStreams = it.values.flatten() }
-                    s.await()?.let { seriesList = it.values.flatten() }
-                    v.await() to s.await()
+                    val v = async(Dispatchers.IO) { contentCache.loadVod(id).let { it to it?.values?.flatten() } }
+                    val s = async(Dispatchers.IO) { contentCache.loadSeries(id).let { it to it?.values?.flatten() } }
+                    v.await().second?.let { vodStreams = it }
+                    s.await().second?.let { seriesList = it }
+                    v.await().first to s.await().first
                 }
                 snapshot = if (cats == null && liveMap == null && vodMap == null && seriesMap == null) null
                     else ContentSnapshot(cats?.first, cats?.second, cats?.third, liveMap, vodMap, seriesMap)
@@ -346,7 +359,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Only show "loading" when there is nothing to show yet.
             loading = old.isEmpty
             val hidden = hiddenGroups
-            val daily = force || titlesAreOld(profile)
+            val daily = force || titles || store.getTitlesFetchedAt(profile.id) == 0L
             try {
                 coroutineScope {
                     // Nothing stored yet for a type: everything will be fetched anyway, so start
@@ -371,7 +384,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             { it.categoryId }, { liveAll?.await() ?: attempt { a.getLiveStreams(u, p) } },
                             { id -> attempt { a.getLiveStreams(u, p, categoryId = id) } }
                         ).also { o ->
-                            liveStreams = o.groups.values.flatten()
+                            if (o.changed) liveStreams = o.groups.values.flatten()
                             if (o.changed) persist(profile.id, "zenders") { contentCache.saveContent(it, "live", o.groups) }
                         }
                     }
@@ -380,7 +393,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             { it.categoryId }, { vodAll?.await() ?: attempt { a.getVodStreams(u, p) } },
                             { id -> attempt { a.getVodStreams(u, p, categoryId = id) } }
                         ).also { o ->
-                            vodStreams = o.groups.values.flatten()
+                            if (o.changed) vodStreams = o.groups.values.flatten()
                             if (o.changed) persist(profile.id, "films") { contentCache.saveContent(it, "vod", o.groups) }
                         }
                     }
@@ -389,7 +402,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             { it.categoryId }, { seriesAll?.await() ?: attempt { a.getSeries(u, p) } },
                             { id -> attempt { a.getSeries(u, p, categoryId = id) } }
                         ).also { o ->
-                            seriesList = o.groups.values.flatten()
+                            if (o.changed) seriesList = o.groups.values.flatten()
                             if (o.changed) persist(profile.id, "series") { contentCache.saveContent(it, "series", o.groups) }
                         }
                     }
@@ -539,6 +552,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Start channel (background of Live TV) ----
 
+    /** Live TV opens on the group of the channel watched last. */
+    fun lastWatchedGroup(): String? =
+        store.getLastChannel()?.first?.takeIf { it != app.parabol.ui.FAVORITES_GROUP || favoriteChannels.isNotEmpty() }
+
     /** The channel Live TV opens with, see [HomeStart.session]. */
     fun startSession(): LiveSession? {
         val last = store.getLastChannel()
@@ -558,29 +575,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Fills Home, away from the screen's own thread: a provider can list tens of thousands of titles. */
     suspend fun updateHome() {
-        homeRows = withContext(Dispatchers.Default) { findHome() }
+        if (readingStored || (loading && vodStreams.isEmpty())) return // last time's rows stay until then
+        val id = store.activeProfileId
+        val rows = withContext(Dispatchers.Default) { findHome() }
+        if (rows == homeRows) return
+        homeRows = rows
+        if (id.isNotEmpty() && vodStreams.isNotEmpty()) saveScope.launch { saveLock.withLock { contentCache.saveHome(id, rows) } }
     }
 
     private fun findHome(): List<HomeRow> {
-        val vod = suitableGroups("vod", vodCategories)
-        val series = suitableGroups("series", seriesCategories)
-        fun title(it: VodStream) =
+        val groups = suitableGroups("vod", vodCategories)
+        val movies = vodStreams.filter { it.categoryId in groups }.map {
             Title("vod:${it.streamId}", it.name, it.streamIcon, "vod:${it.categoryId}", it.rating?.toDoubleOrNull(), added = it.added, date = it.year)
-        fun title(it: SeriesStream) = Title(
-            "series:${it.seriesId}", it.name, it.cover, "series:${it.categoryId}", it.rating?.toDoubleOrNull(), it.genre, it.added,
-            listOfNotNull(it.releaseDate, it.releaseDate2).joinToString(" ")
-        )
-        val movieTitles = vodStreams.filter { it.categoryId in vod }.map(::title)
-        val seriesTitles = seriesList.filter { it.categoryId in series }.map(::title)
-        val saved = favorites
-        val savedTitles = (vodStreams.filter { "vod:${it.streamId}" in saved }.map(::title) +
-            seriesList.filter { "series:${it.seriesId}" in saved }.map(::title)).distinctBy { it.key }
-        // A group of movies and one of series can have the same number.
-        val names = vodCategories.filter { it.categoryId in vod }.associate { "vod:${it.categoryId}" to it.categoryName } +
-            seriesCategories.filter { it.categoryId in series }.associate { "series:${it.categoryId}" to it.categoryName }
+        }
+        val names = vodCategories.filter { it.categoryId in groups }.associate { "vod:${it.categoryId}" to it.categoryName }
         // Before this was remembered, only the unfinished ones are known.
-        val seen = (watched + watching).distinctBy { it.key }
-        return HomeRows(names).rows(movieTitles, seriesTitles, savedTitles, seen)
+        return HomeRows(names).rows(movies, (watched + watching).distinctBy { it.key })
     }
 
     /** Groups to suggest titles from: not hidden and not for adults. */
@@ -591,11 +601,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun titlesAreOld(profile: Profile) =
         !profile.isM3u && System.currentTimeMillis() - store.getTitlesFetchedAt(profile.id) > 24 * 3_600_000L
 
-    /** For a TV that stays on Home for days. */
-    fun refreshOldTitles() {
+    /**
+     * Once a day, so new movies and series turn up by themselves. Not while the app starts: on a TV it
+     * takes a while. [watching] a channel it waits too, but not for days.
+     */
+    fun refreshOldTitles(watching: Boolean) {
         val profile = store.activeProfile() ?: return
-        if (api != null && loadAllJob?.isActive != true && titlesAreOld(profile)) loadAll()
+        if (api == null || loadAllJob?.isActive == true || !titlesAreOld(profile)) return
+        if (watching && System.currentTimeMillis() - store.getTitlesFetchedAt(profile.id) < 72 * 3_600_000L) return
+        // An hour between two tries when the provider doesn't answer.
+        if (System.currentTimeMillis() - titlesTriedAt < 3_600_000L) return
+        titlesTriedAt = System.currentTimeMillis()
+        loadAll(titles = true)
     }
+    private var titlesTriedAt = 0L
 
     /**
      * Whether a channel may start playing by itself behind the menus: switched on in Settings,

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -251,28 +252,73 @@ class ReadmeScreenshots {
         assertEquals(app.parabol.data.HomeRow.Kind.values().toList(), vm.homeRows.map { it.kind })
         val opened = mutableListOf<String>()
         val press = withRemote("rows-top") { HomeScreen(vm) { opened += it } }
-        repeat(2) { press(Key.DirectionDown); settle() } // recommended, top 10
-        compose.onRoot().captureRoboImage("build/tvscale/rows-top10.png")
-        val key = vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.TOP }.titles.first().key
+        press(Key.DirectionDown) // recommended
+        settle()
+        val key = vm.homeRows.first().titles.first().key
         assertEquals(false, vm.isFavorite(key))
-        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
-        settle()
+        val hold = { compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }; settle() }
+        hold()
         assertEquals(true, vm.isFavorite(key))
-        repeat(3) { press(Key.DirectionDown); settle() } // new movies, new series, cinema
-        press(Key.DirectionCenter)
-        assertEquals("movieDetail/2100", opened.last())
-        press(Key.DirectionDown) // saved
-        settle()
         compose.onRoot().captureRoboImage("build/tvscale/rows-saved.png")
-        // Taken out of the saved ones, the remote goes on to the one next to it.
-        val saved = { vm.homeRows.first { it.kind == app.parabol.data.HomeRow.Kind.SAVED }.titles.map { it.key } }
-        val before = saved()
-        assertEquals(true, key in before)
-        compose.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1_200); keyUp(Key.DirectionCenter) }
-        settle()
-        assertEquals(before.drop(1), saved())
+        hold()
+        assertEquals(false, vm.isFavorite(key))
+        press(Key.DirectionDown) // new movies
         press(Key.DirectionCenter)
-        assertEquals(before[1].substringAfter(':'), opened.last().substringAfter('/'))
+        assertEquals("movieDetail/" + vm.homeRows[1].titles.first().key.substringAfter(':'), opened.last())
+    }
+
+    /** Home is there at once with what it showed last time, and stays when nothing changed. */
+    @Test
+    fun homeIsKept() {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        Demo.apply(vm, watching = Demo.watching)
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "home-${System.nanoTime()}")
+        val cache = app.parabol.data.ContentCache(dir)
+        assertEquals(emptyList<Any>(), cache.loadHome("demo"))
+        assertEquals(true, cache.saveHome("demo", vm.homeRows))
+        assertEquals(vm.homeRows, cache.loadHome("demo"))
+        java.io.File(dir, "demo-home.json").writeText("""[{"kind":"SOMETHING_NEW","titles":[]}]""")
+        assertEquals("a row of another version", emptyList<Any>(), cache.loadHome("demo"))
+        dir.deleteRecursively()
+        val rows = vm.homeRows
+        kotlinx.coroutines.runBlocking { vm.updateHome() }
+        assertTrue(rows === vm.homeRows)
+    }
+
+    /** One account opens by itself; with more there is something to choose. */
+    private fun startWith(accounts: Int): MainViewModel {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val store = app.parabol.data.Store(context)
+        repeat(accounts) { store.upsertProfile("Account $it", "http://127.0.0.1:9$it", "a", "b") }
+        val vm = MainViewModel(context)
+        shoot("start-$accounts", "build/tvscale") { ParabolApp(vm) }
+        settle()
+        return vm
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun startWithOneAccount() {
+        val vm = startWith(1)
+        assertEquals("Account 0", vm.activeProfile!!.name)
+        compose.onNodeWithText("Wie kijkt er?").assertDoesNotExist()
+        compose.onNodeWithText("Verder kijken").assertExists()
+        compose.onNodeWithText("Account 0").performClick() // to add another one
+        settle()
+        compose.onNodeWithText("Wie kijkt er?").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun startWithTwoAccounts() {
+        val vm = startWith(2)
+        assertEquals(false, vm.isLoggedIn)
+        compose.onNodeWithText("Wie kijkt er?").assertExists()
+        compose.onNodeWithText("Account 1").performClick()
+        settle()
+        compose.onNodeWithText("Verder kijken").assertExists()
+        assertEquals("Account 1", vm.activeProfile!!.name)
     }
 
     /** Without anything watched yet the remote starts on the first row that has something. */
@@ -321,6 +367,35 @@ class ReadmeScreenshots {
         assertEquals(listOf("home"), opened)
     }
 
+    /** After zapping, the list is at the channel that was on, also when its video stops with the full screen. */
+    private fun zapAndBack(video: Boolean) {
+        val vm = demoViewModel()
+        vm.store.activeProfileId = "demo"
+        vm.store.homeVideo = video
+        vm.lastLiveGroupId = "1"
+        val name = { vm.lineup.channels.first { it.streamId == vm.store.getLastChannel()!!.second }.name }
+        val press = withRemote("zap-$video") { LiveTvScreen(vm, onOpen = {}, onOpenGuide = {}) }
+        val back = { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle() }
+        press(Key.DirectionCenter)
+        repeat(3) { press(Key.DirectionUp) }
+        val zapped = name()
+        back()
+        compose.onRoot().captureRoboImage("build/tvscale/zap-$video-back.png")
+        compose.onNode(androidx.compose.ui.test.isFocused()).assert(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(zapped)) or androidx.compose.ui.test.hasText(zapped))
+        press(Key.DirectionDown) // and goes on from there
+        press(Key.DirectionCenter)
+        assertTrue(name() != zapped)
+        vm.store.homeVideo = true
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun zapAndBackWithVideo() = zapAndBack(true)
+
+    @Test
+    @Config(qualifiers = TV)
+    fun zapAndBackWithoutVideo() = zapAndBack(false)
+
     @Test
     @Config(qualifiers = TV)
     fun guideWithoutVideo() {
@@ -335,7 +410,7 @@ class ReadmeScreenshots {
     fun remoteLicenses() {
         val press = withRemote("licenses") { app.parabol.ui.LicensesScreen() }
         compose.onNodeWithText("Source code: https://github.com/abouzaggaoui-oss/Parabol").assertExists()
-        repeat(12) { press(Key.DirectionDown) }
+        repeat(16) { press(Key.DirectionDown) }
         compose.onNodeWithText("GNU GENERAL PUBLIC LICENSE", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/tvscale/licenses-down.png")
     }

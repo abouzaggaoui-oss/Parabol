@@ -26,10 +26,15 @@ const setMine = (key, value) => Settings.set(Settings.perAccount(key), JSON.stri
 })();
 
 const DAY_MS = 24 * 3600000;
-/** Also for a TV that stays on Home for days. A playlist is only read again with "Inhoud vernieuwen". */
+let titlesTriedAt = 0;
+/** Once a day, but not while the app starts or something plays: a TV has its hands full then. A playlist is only read again with "Inhoud vernieuwen". */
 function refreshOldTitles() {
-  if (M.loading || !Store.activeProfile() || Xtream.isM3u || Xtream.isDemo) return;
-  if (Date.now() - mine('titlesAt', 0) > DAY_MS) refreshAll();
+  const s = Router.current;
+  if (document.hidden || !s || s.name === 'player' || s.name === 'live') return;
+  if (M.loading || refreshing || !Store.activeProfile() || Xtream.isM3u || Xtream.isDemo) return;
+  if (Date.now() - mine('titlesAt', 0) < DAY_MS || Date.now() - titlesTriedAt < 3600000) return;
+  titlesTriedAt = Date.now();
+  refreshAll();
 }
 let refreshing = null;
 function refreshAll() {
@@ -45,9 +50,13 @@ function refreshAll() {
 
 let lineup = Lineup.empty();
 let lineupRun = 0;
+let lineupMadeFrom = [];
 async function updateLineup() {
-  const run = ++lineupRun;
   const own = Settings.get('ownGroups', 'on') === 'on';
+  const from = [M.liveStreams, JSON.stringify(M.liveCategories), Array.from(M.hiddenGroups).join(), own];
+  if (from.every((x, i) => x === lineupMadeFrom[i])) return;
+  lineupMadeFrom = from;
+  const run = ++lineupRun;
   const next = await Lineup.build(visibleGroups('live', ''), M.liveStreams, own, () => run !== lineupRun);
   if (!next || run !== lineupRun) return;
   lineup = next;
@@ -111,17 +120,27 @@ function connectionFree() {
 
 let homeRows = [];
 const asMovie = (x) => ({ key: 'vod:' + x.stream_id, name: x.name || '', image: x.stream_icon, group: 'vod:' + x.category_id, score: parseFloat(x.rating) || 0, added: +x.added || 0, year: () => Names.year(x.name || '', x.year, x.releaseDate) });
-const asSeries = (x) => ({ key: 'series:' + x.series_id, name: x.name || '', image: x.cover, group: 'series:' + x.category_id, score: parseFloat(x.rating) || 0, added: +x.last_modified || 0, year: () => Names.year(x.name || '', x.releaseDate, x.release_date) });
 
+let homeMadeFrom = [];
+let homeAccount = '';
+/** True when the rows are others than before. Until the lists are read, Home shows what it showed last time. */
 function updateHome() {
+  const other = homeAccount !== Store.activeProfileId;
+  if (other) { homeAccount = Store.activeProfileId; homeRows = mine('home', []); homeMadeFrom = []; }
+  if (!M.vodStreams.length && (M.loading || !M.snapshot)) return other;
+  const watched = uniqueBy(getWatched().concat(getWatching()), (w) => w.key);
+  // Sorting tens of thousands of movies takes a while, so only when something changed.
+  const from = [M.vodStreams, JSON.stringify(M.vodCategories), Array.from(M.hiddenGroups).join(), watched.map((w) => w.key).join(), new Date().toDateString()];
+  if (from.every((x, i) => x === homeMadeFrom[i])) return other;
+  homeMadeFrom = from;
   const groups = {};
-  const suitable = (type) => visibleGroups(type, '').filter((g) => !Names.isAdult(g.category_name)).forEach((g) => { groups[`${type}:${g.category_id}`] = String(g.category_name); });
-  suitable('vod'); suitable('series');
+  visibleGroups('vod', '').filter((g) => !Names.isAdult(g.category_name)).forEach((g) => { groups['vod:' + g.category_id] = String(g.category_name); });
   const movies = M.vodStreams.filter((x) => groups['vod:' + x.category_id] !== undefined).map(asMovie);
-  const series = M.seriesList.filter((x) => groups['series:' + x.category_id] !== undefined).map(asSeries);
-  const saved = M.vodStreams.filter((x) => isFavorite('vod:' + x.stream_id)).map(asMovie)
-    .concat(M.seriesList.filter((x) => isFavorite('series:' + x.series_id)).map(asSeries));
-  homeRows = HomeRows.build({ groups, movies, series, saved, watched: uniqueBy(getWatched().concat(getWatching()), (w) => w.key) });
+  const rows = HomeRows.build({ groups, movies, watched });
+  if (JSON.stringify(rows) === JSON.stringify(homeRows)) return other;
+  homeRows = rows;
+  if (movies.length) setMine('home', rows);
+  return true;
 }
 
 // ---------- "Verder kijken"; never holds a link, since those contain the password ----------

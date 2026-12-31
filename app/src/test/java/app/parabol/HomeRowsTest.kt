@@ -1,6 +1,5 @@
 package app.parabol
 
-import app.parabol.data.Blockbusters
 import app.parabol.data.HomeRow.Kind
 import app.parabol.data.HomeRows
 import app.parabol.data.SeriesStream
@@ -20,21 +19,8 @@ class HomeRowsTest {
     private val today = now / 1000
     private fun movie(id: Int, name: String, group: String = "1", score: Double? = null, days: Int = 1, year: Int? = null) =
         Title("vod:$id", name, null, group, score, added = today - days * 86_400L, date = year?.toString())
-    private fun rows(groups: Map<String, String>, movies: List<Title>, series: List<Title> = emptyList(), saved: List<Title> = emptyList(), at: Long = now) =
-        HomeRows(groups, at, Locale("nl", "NL")).rows(movies, series, saved).associate { row -> row.kind to row.titles.map { it.key.substringAfter(':').toInt() } }
-
-    @Test fun providersOwnGroups() {
-        val groups = mapOf("1" to "NL | Films", "2" to "NL | BIOSCOOP", "3" to "Blockbusters", "4" to "Top 10 deze week")
-        val movies = (1..4).map { movie(it, "Bios $it", "2", days = it) } + (11..14).map { movie(it, "Knal $it", "3", year = 2020) } + movie(15, "Oude knal", "3", year = 2015) + movie(16, "Wie weet", "3") +
-            (21..32).map { movie(it, "Top $it", "4", days = 50 - it) }
-        val rows = rows(groups, movies)
-        assertEquals(listOf(1, 2, 3, 4), rows[Kind.CINEMA])
-        assertEquals(setOf(11, 12, 13, 14), rows[Kind.BLOCKBUSTERS]!!.toSet())
-        assertEquals("in the provider's order", (21..30).toList(), rows[Kind.TOP])
-        assertTrue("already in the cinema row", rows[Kind.NEW_MOVIES]!!.none { it < 10 })
-        assertNull(rows[Kind.NEW_SERIES])
-        assertNull(rows[Kind.SAVED])
-    }
+    private fun rows(groups: Map<String, String>, movies: List<Title>) =
+        HomeRows(groups, now, Locale("nl", "NL")).rows(movies).associate { row -> row.kind to row.titles.map { it.key.substringAfter(':').toInt() } }
 
     @Test fun ownLanguageFirst() {
         val groups = mapOf("1" to "NL | Films", "2" to "IN | Bollywood", "3" to "Films NL SUBS")
@@ -52,28 +38,8 @@ class HomeRowsTest {
         assertTrue("no dates, nothing new", rows(mapOf("1" to "Films"), (1..5).map { Title("vod:$it", "F $it", null, "1", 8.0) }).keys == setOf(Kind.RECOMMENDED))
     }
 
-    @Test fun topTenIsTheSameAllWeek() {
-        val groups = mapOf("1" to "Films")
-        val movies = (1..20).map { movie(it, "Film $it", score = 5 + it / 10.0, days = 10) } + movie(50, "Tien", score = 10.0, days = 10)
-        val top = rows(groups, movies)[Kind.TOP]!!
-        assertEquals((20 downTo 11).toList(), top)
-        val better = movie(99, "Beter", score = 9.0, days = 0) // came in on Thursday
-        assertEquals(top, rows(groups, movies + better)[Kind.TOP])
-        assertEquals("next week", 99, rows(groups, movies + better, at = now + 5 * 86_400_000L)[Kind.TOP]!!.first())
-    }
-
-    @Test fun knownBlockbusters() {
-        listOf("NL | Avengers: Endgame (2019) 4K", "Fast & Furious 9", "Pirates of the Caribbean: Salazar’s Revenge", "SPIDER-MAN: No Way Home", "1917")
-            .forEach { assertTrue(it, Blockbusters.has(movie(1, it))) }
-        listOf("Avatar Kids", "Op zoek naar Titanic", "").forEach { assertTrue(it, !Blockbusters.has(movie(1, it))) }
-        val movies = listOf("Joker", "NL | Joker 4K", "Barbie", "Dune (2021)", "Titanic", "Onbekend", "Dune (1984)", "De Leeuwenkoning", "Wonder Woman (1975)").mapIndexed { i, n -> movie(i + 1, n) }
-        assertEquals(setOf(1, 3, 4), rows(mapOf("1" to "Films"), movies)[Kind.BLOCKBUSTERS]!!.toSet())
-    }
-
-    @Test fun savedAndAdult() {
-        val saved = listOf(movie(2, "NL | Zee"), Title("series:3", "Appel", null, "9", null), movie(4, "XXX Nee"))
-        assertEquals(listOf(3, 2), rows(emptyMap(), emptyList(), saved = saved)[Kind.SAVED])
-        val movies = (1..4).map { movie(it, "Film $it") } + movie(9, "18+ Nee", days = 0)
+    @Test fun nothingForAdultsAndEveryMovieOnce() {
+        val movies = (1..4).map { movie(it, "Film $it") } + movie(9, "18+ Nee", days = 0) + movie(10, "NL | Film: 1 (2026) 4K", days = 3)
         assertEquals(listOf(1, 2, 3, 4), rows(mapOf("1" to "Films"), movies)[Kind.NEW_MOVIES])
     }
 

@@ -76,6 +76,14 @@ class ContentCache(private val dir: File) {
         return ContentSnapshot(cats?.first, cats?.second, cats?.third, live, vod, series)
     }
 
+    /** The rows Home showed last. */
+    fun loadHome(profileId: String): List<HomeRow> =
+        read<List<HomeRow>>(profileId, "home", object : TypeToken<List<HomeRow>>() {}.type).orEmpty()
+            // Written by another version: a row it doesn't know has no kind.
+            .filter { @Suppress("SENSELESS_COMPARISON") (it.kind != null && it.titles != null) }
+
+    fun saveHome(profileId: String, rows: List<HomeRow>): Boolean = write(profileId, "home", rows)
+
     /** The group lists (live, vod, series); null when nothing is stored. */
     fun loadGroups(profileId: String): Triple<List<Category>?, List<Category>?, List<Category>?>? {
         // Version 2.6.0 kept one big file per account (often never finished): remove it.

@@ -12,8 +12,8 @@ android {
         applicationId = "app.parabol"
         minSdk = 24
         targetSdk = 36
-        versionCode = 39
-        versionName = "2.17.0"
+        versionCode = 40
+        versionName = "2.18.0"
     }
 
     // Release signing: one fixed key, supplied by CI via environment variables
@@ -33,7 +33,9 @@ android {
     buildTypes {
         release {
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            // A TV starts a smaller app sooner; what may not be renamed or left out is in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
