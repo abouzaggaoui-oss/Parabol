@@ -8,7 +8,7 @@ import kotlin.random.Random
 
 /** A movie or series from the provider's lists, with what is needed to compare it with others. */
 data class Title(
-    val key: String, val name: String, val image: String?, val group: String?, val score: Double?, val genre: String? = null,
+    val key: String, val name: String, val image: String?, val group: String?, val score: Double?,
     /** Seconds since 1970; 0 when unknown. */
     val added: Long = 0,
     /** What the provider says about the year, if anything. */

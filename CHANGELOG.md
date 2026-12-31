@@ -1,5 +1,12 @@
 # Wijzigingen (Android)
 
+## Volgende versie
+
+- **Sneller starten**: Home staat er meteen zoals je hem achterliet; Parabol leest de lijsten daarna rustig in. De dagelijkse verversing van films en series wacht tot de app is opgestart en je niets kijkt. De app zelf is ruim de helft kleiner.
+- **Eén account**: dan slaat Parabol "Wie kijkt er?" over en opent hij direct. Wisselen of toevoegen kan nog steeds via je naam bovenin.
+- **Rustige Home**: Verder kijken, Aanbevolen films en Nieuwe films. De andere rijen zijn weg; opgeslagen titels vind je bij Favorieten onder Films en Series.
+- **Zappen**: ga je na het zappen terug naar de zenderlijst, dan sta je op de zender die je keek. Met "Beeld op de achtergrond" uit begon de lijst steeds bovenaan.
+
 ## Nieuw in v2.17.0
 
 - **Home in een nieuwe volgorde**: Aanbevolen films, Top 10 films van de week, Nieuwe films, Nieuwe series, Bioscoop, Opgeslagen video's en Blockbusters van de laatste 10 jaar.

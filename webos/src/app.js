@@ -10,9 +10,11 @@
   document.addEventListener('click', (e) => { const s = Router.current; if (s && s.onClick && !e.target.closest('.f')) s.onClick(); });
   document.addEventListener('mousemove', () => { document.body.classList.remove('remote'); const s = Router.current; if (s && s.onMove) s.onMove(); });
   // The TV takes the video away when another app comes up.
-  document.addEventListener('visibilitychange', () => { const s = Router.current; if (!s) return; if (document.hidden) { if (s.hidden) s.hidden(); } else { if (s.shown) s.shown(); refreshOldTitles(); } });
+  document.addEventListener('visibilitychange', () => { const s = Router.current; if (!s) return; if (document.hidden) { if (s.hidden) s.hidden(); } else { if (s.shown) s.shown(); } });
   // Turning the TV off doesn't always close the screens.
   window.addEventListener('pagehide', () => { const s = Router.current; if (s && s.hidden) s.hidden(); });
+
+  setInterval(refreshOldTitles, 30000);
 
   let timer = null;
   onModelChange((what) => { if (what === 'data' && !M.loading && M.vodStreams.length && !mine('titlesAt', 0)) setMine('titlesAt', Date.now()); });

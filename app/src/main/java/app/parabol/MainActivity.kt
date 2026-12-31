@@ -1,6 +1,7 @@
 package app.parabol
 
 import android.content.Intent
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -74,7 +75,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ParabolApp(vm: MainViewModel = viewModel()) {
     val nav: NavHostController = rememberNavController()
+    // Remembered, because an account can be added or removed later on.
+    val start = androidx.compose.runtime.saveable.rememberSaveable {
+        when (vm.profiles.size) { 0 -> "login"; 1 -> "home"; else -> "accounts" }
+    }
+    androidx.compose.runtime.remember { if (start == "home") vm.openOnlyAccount() }
     androidx.compose.runtime.LaunchedEffect(vm.liveCategories, vm.liveStreams, vm.hiddenGroups, vm.ownGroups) { vm.updateLineup() }
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.LaunchedEffect(lifecycle) {
+        // Starts over after a movie: that has its own screen.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                vm.refreshOldTitles(watching = nav.currentDestination?.route == "live")
+            }
+        }
+    }
     // The main screens sit next to each other, all on top of Home: back always leads to Home.
     val open: (String) -> Unit = { route ->
         when (route) {
@@ -89,15 +105,14 @@ fun ParabolApp(vm: MainViewModel = viewModel()) {
         navController = nav,
         enterTransition = { fadeIn(tween(200)) },
         exitTransition = { fadeOut(tween(200)) },
-        startDestination = if (vm.store.hasCredentials) "accounts" else "login"
+        startDestination = start
     ) {
         composable("login") {
             LoginScreen(vm = vm, onLoggedIn = {
-                nav.navigate("accounts") { popUpTo("login") { inclusive = true } }
-                nav.navigate("home")
+                nav.navigate("home") { popUpTo("login") { inclusive = true } }
             })
         }
-        // Start screen: choose which account to open; Home's back button returns here.
+        // Start screen with several accounts; Home's back button then returns here.
         composable("accounts") {
             AccountsScreen(
                 vm = vm,

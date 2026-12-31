@@ -48,9 +48,9 @@ const bar = (part) => h('div.progress', null, h('div', { style: { width: (Math.m
 // ---------- Home ----------
 
 /** A poster without its name: the name only shows when there is no picture. */
-function poster({ key, name, image, caption, progress, rank, saved, sel = '', onOk, onHold }) {
+function poster({ key, name, image, caption, progress, saved, sel = '', onOk, onHold }) {
   const art = choice('div.poster' + sel, { 'data-key': key, 'aria-label': name, onOk, onHold }, artwork(image, name),
-    rank ? h('div.rank', { text: rank }) : null, saved ? h('div.saved', null, icon('star')) : null, progress ? bar(progress) : null);
+    saved ? h('div.saved', null, icon('star')) : null, progress ? bar(progress) : null);
   return h('div.tile', null, art, caption === undefined ? null : h('div.caption.ellipsis', { text: caption }));
 }
 /** Posters from left to right, a part at a time. [hint] tells what holding OK does, while the remote is on the row. */
@@ -93,9 +93,8 @@ SCREENS.home = () => {
     }]]);
   }
   function save(row, t) {
-    const i = row.titles.indexOf(t); const next = row.kind === 'saved' && (row.titles[i + 1] || row.titles[i - 1]);
     toggleFavorite(t.key);
-    draw(`${row.kind}:${(next || t).key}`);
+    draw(`${row.kind}:${t.key}`);
   }
   function draw(goTo) {
     if (el.classList.contains('gone')) return;
@@ -107,7 +106,7 @@ SCREENS.home = () => {
       return tile;
     }, () => 'Houd OK ingedrukt om te verwijderen'), { kind: 'watching' })] : [h('div.row-title', null, h('h3', { text: 'Verder kijken' })), h('p.empty-note', { text: 'Films en series die je start, komen hier te staan. Zo ga je verder waar je was.' })];
     homeRows.forEach((row) => rows.push(Object.assign(posterRow(row.label, row.titles, (t) => poster({
-      key: `${row.kind}:${t.key}`, name: Names.title(t.name), image: Info.small(t.image), rank: row.kind === 'top' ? row.titles.indexOf(t) + 1 : 0, saved: isFavorite(t.key), onOk: () => openTitle(t.key), onHold: () => save(row, t),
+      key: `${row.kind}:${t.key}`, name: Names.title(t.name), image: Info.small(t.image), saved: isFavorite(t.key), onOk: () => openTitle(t.key), onHold: () => save(row, t),
     }), (key) => (isFavorite(key.slice(row.kind.length + 1)) ? 'Opgeslagen. Houd OK ingedrukt om te verwijderen' : 'Houd OK ingedrukt om op te slaan')), { kind: row.kind })));
     rows.forEach((r) => { if (r.kind) r.setAttribute('data-row', r.kind); });
     // The lists came in while nobody touched the remote yet: start on the posters.
@@ -126,15 +125,14 @@ SCREENS.home = () => {
   }
   let timer = null;
   const this_ = { touched: false };
-  const later = () => { clearTimeout(timer); timer = setTimeout(() => draw(), 50); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (!el.classList.contains('gone') && updateHome()) draw(); }, 50); };
   const off = onModelChange((what) => { if (what === 'data' || what === 'groups') later(); if (what === 'loading' || what === 'data') drawStatus(); });
-  const hourly = setInterval(refreshOldTitles, 3600000);
   return {
     el, off,
     onKey() { this_.touched = true; return false; },
-    start() { drawStatus(); draw(); setTimeout(refreshOldTitles, 5000); },
+    start() { drawStatus(); draw(); },
     resume() { draw(this.last && document.contains(this.last) ? this.last.getAttribute('data-key') : null); },
-    destroy() { clearInterval(hourly); clearTimeout(timer); },
+    destroy() { clearTimeout(timer); },
   };
 };
 

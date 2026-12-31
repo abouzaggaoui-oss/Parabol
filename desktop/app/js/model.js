@@ -97,12 +97,14 @@ async function loadAll(force = false) {
   const groupsChanged = JSON.stringify([liveCats, vodCats, seriesCats]) !==
     JSON.stringify([old.liveCategories || [], old.vodCategories || [], old.seriesCategories || []]);
   M.snapshot = next;
-  applySnapshot(next);
+  // The same lists again would make every screen sort and draw them again.
+  const changed = groupsChanged || l.changed || v.changed || s.changed;
+  if (changed) applySnapshot(next);
   M.loadError = ((!lc && !vc && !sc) || (l.failed && v.failed && s.failed)) && isEmpty(next);
   M.loading = false;
   emitChange('data');
   // Only written when something changed; never waited for, so the screen is ready first.
-  if (api && api.saveContent && (groupsChanged || l.changed || v.changed || s.changed)) {
+  if (api && api.saveContent && changed) {
     api.saveContent(profile.id, next).catch(() => {});
   }
 }

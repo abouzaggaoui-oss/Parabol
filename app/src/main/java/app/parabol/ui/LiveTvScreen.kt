@@ -113,10 +113,13 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
 
     // ---- Browse state ----
     var channelQuery by rememberSaveable { mutableStateOf("") }
-    var selectedGroupId by rememberSaveable { mutableStateOf(vm.resumeLiveSession?.groupId ?: vm.lastLiveGroupId) }
+    var selectedGroupId by rememberSaveable { mutableStateOf(vm.resumeLiveSession?.groupId ?: vm.lastLiveGroupId ?: vm.lastWatchedGroup()) }
     /** Channel the remote pointed at last: shown large above the guide. */
     var pointedId by remember { mutableStateOf<Int?>(null) }
     val backgroundVideo = remember { vm.store.homeVideo }
+
+    /** The list is at this channel, also when its video has stopped. */
+    var lastWatchedId by remember { mutableStateOf(vm.store.getLastChannel()?.second) }
 
     // ---- Playback state ----
     var session by remember { mutableStateOf<LiveSession?>(null) }
@@ -135,7 +138,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
 
     // ---- Focus ----
     val firstChannelFocus = remember { FocusRequester() }
-    val playingChannelFocus = remember { FocusRequester() }
+    val currentChannelFocus = remember { FocusRequester() }
     var focusChannelsTick by remember { mutableIntStateOf(0) }
     val channelListState = rememberLazyListState()
 
@@ -218,7 +221,10 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         switches = 0
         version = vm.versions(channel.streamId).first()
         muted = silent
-        if (!silent) vm.store.setLastChannel(selectedGroupId, channel.streamId)
+        if (!silent) {
+            vm.store.setLastChannel(selectedGroupId, channel.streamId)
+            lastWatchedId = channel.streamId
+        }
         if (videoPlaceholder == null) {
             val player = ensurePlayer()
             player.volume = if (silent) 0f else 1f
@@ -257,6 +263,7 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         muted = false
         exo?.volume = 1f
         vm.store.setLastChannel(selectedGroupId, target.streamId)
+        lastWatchedId = target.streamId
         fullscreen = true
         bannerTick++
     }
@@ -267,12 +274,12 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
         onOpen(route)
     }
 
-    /** Remote focus to the channel that is playing, or else to the first one. */
+    /** Remote focus to the channel that is playing or was watched last, or else to the first one. */
     suspend fun focusChannels() {
-        val playingId = session?.let { it.channels[it.index].streamId }
-        val index = channels.indexOfFirst { it.streamId == playingId }
+        val id = session?.let { it.channels[it.index].streamId } ?: lastWatchedId
+        val index = channels.indexOfFirst { it.streamId == id }
         channelListState.scrollToItem(index.coerceAtLeast(0))
-        (if (index >= 0) playingChannelFocus else firstChannelFocus).requestAfterLayout()
+        (if (index >= 0) currentChannelFocus else firstChannelFocus).requestAfterLayout()
     }
 
     fun openGuide(channel: LiveStream) {
@@ -412,10 +419,11 @@ fun LiveTvScreen(vm: MainViewModel, onOpen: (String) -> Unit, onOpenGuide: (Int)
                 isFavoritesGroup = selectedGroupId == FAVORITES_GROUP,
                 query = channelQuery,
                 playingStreamId = playing?.streamId,
+                currentStreamId = playing?.streamId ?: lastWatchedId,
                 nowSeconds = nowSeconds,
                 listState = channelListState,
                 firstFocus = firstChannelFocus,
-                playingFocus = playingChannelFocus,
+                currentFocus = currentChannelFocus,
                 wide = wide,
                 timeline = backgroundVideo,
                 onPlay = { watch(channels, it) },
@@ -682,10 +690,12 @@ private fun ChannelsPanel(
     isFavoritesGroup: Boolean,
     query: String,
     playingStreamId: Int?,
+    /** Playing, or watched last: where the remote continues. */
+    currentStreamId: Int?,
     nowSeconds: Long,
     listState: LazyListState,
     firstFocus: FocusRequester,
-    playingFocus: FocusRequester,
+    currentFocus: FocusRequester,
     wide: Boolean,
     timeline: Boolean,
     onPlay: (Int) -> Unit,
@@ -716,7 +726,7 @@ private fun ChannelsPanel(
                         LaunchedEffect(channel.streamId) { vm.loadShortEpg(channel.streamId) }
                         val isPlaying = channel.streamId == playingStreamId
                         val requester = when {
-                            isPlaying -> playingFocus
+                            channel.streamId == currentStreamId -> currentFocus
                             index == 0 -> firstFocus
                             else -> null
                         }
