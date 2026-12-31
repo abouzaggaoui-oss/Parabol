@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Volgende versie
+## Nieuw in v2.18.0
 
 - **Sneller starten**: Home staat er meteen zoals je hem achterliet; Parabol leest de lijsten daarna rustig in. De dagelijkse verversing van films en series wacht tot de app is opgestart en je niets kijkt. De app zelf is ruim de helft kleiner.
 - **Eén account**: dan slaat Parabol "Wie kijkt er?" over en opent hij direct. Wisselen of toevoegen kan nog steeds via je naam bovenin.
