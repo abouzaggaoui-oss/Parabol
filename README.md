@@ -21,6 +21,7 @@
 - Zoeken in alles, ook met je stem (Android en Google TV)
 - Favorieten, meerdere accounts (Xtream of M3U met XMLTV-gids), groepen kiezen per land
 - Audio- en ondertitelsporen kiezen
+- Intro van series overslaan (Android en Google TV)
 - Bediening met afstandsbediening, toetsenbord en touch; Nederlands en Engels
 
 ## Downloaden

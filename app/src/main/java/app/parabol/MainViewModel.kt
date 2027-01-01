@@ -278,6 +278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeProfile(id: String) {
         store.removeProfile(id)
         saveScope.launch { saveLock.withLock { contentCache.delete(id) } }
+        app.parabol.player.SoundTap.worker.execute { app.parabol.player.IntroStore.of(getApplication()).deleteAccount(id) }
         refreshProfiles()
         val next = store.activeProfile()
         if (next != null) {

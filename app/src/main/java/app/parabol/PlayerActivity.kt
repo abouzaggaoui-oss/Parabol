@@ -1,6 +1,7 @@
 package app.parabol
 
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -29,10 +30,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import app.parabol.data.ContinueWatching
 import app.parabol.data.Store
+import app.parabol.player.IntroSkipper
+import app.parabol.player.IntroStore
 import app.parabol.player.MoviePlayerView
 import app.parabol.player.PictureSize
 import app.parabol.player.PlaybackRetry
 import app.parabol.player.PlayerFactory
+import app.parabol.player.SoundTap
 import app.parabol.player.SubtitleChoice
 import app.parabol.player.streamQuality
 import kotlinx.coroutines.delay
@@ -49,6 +53,11 @@ class PlayerActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
     private var playerView: PlayerView? = null
     private var titleView: TextView? = null
+    private var introButton: TextView? = null
+    /** Where "Skip intro" goes; null while the button is hidden. */
+    private var afterIntro: Long? = null
+    private val intros by lazy { IntroSkipper(IntroStore.of(this)) { runOnUiThread(it) } }
+    private val tap by lazy { SoundTap(intros::onPrint) }
     private val retry = PlaybackRetry()
 
     private val store by lazy { Store(this) }
@@ -72,7 +81,7 @@ class PlayerActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        val exo = PlayerFactory.create(this)
+        val exo = PlayerFactory.create(this, tap)
         player = exo
         val subtitles = SubtitleChoice.of(store.subtitles)
         subtitles.applyTo(exo)
@@ -112,6 +121,7 @@ class PlayerActivity : ComponentActivity() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 subtitlesChecked = false
                 titleView?.text = mediaItem?.mediaMetadata?.title ?: ""
+                listenForIntro(exo.currentMediaItemIndex)
             }
 
             override fun onPositionDiscontinuity(
@@ -205,8 +215,73 @@ class PlayerActivity : ComponentActivity() {
             }
         )
 
+        introButton = TextView(this).apply {
+            val dp = resources.displayMetrics.density
+            setText(R.string.skip_intro)
+            setTextColor(Color.parseColor("#14121C"))
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply { setColor(Color.parseColor("#F4F2EE")); cornerRadius = 28 * dp }
+            setPadding((24 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
+            isFocusable = true
+            visibility = View.GONE
+            setOnClickListener { skipIntro() }
+            root.addView(
+                this,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END
+                ).apply { setMargins(0, 0, (48 * dp).toInt(), (120 * dp).toInt()) } // above the player's own buttons
+            )
+        }
         setContentView(root)
+        listenForIntro(startIndex)
+        lifecycleScope.launch {
+            while (true) {
+                updateIntro()
+                delay(300)
+            }
+        }
     }
+
+    private fun listenForIntro(index: Int) {
+        val item = PlayerQueue.items.getOrNull(index)?.watching?.takeIf { it.isSeries }
+        intros.start(item?.let { "${store.activeProfileId}-${it.id}" }, item?.episodeId)
+        updateIntro()
+    }
+
+    private fun updateIntro() {
+        val now = player?.currentPosition ?: return
+        tap.listening = intros.listensAt(now)
+        afterIntro = intros.position(now)
+        val button = introButton ?: return
+        val show = if (afterIntro != null) View.VISIBLE else View.GONE
+        if (button.visibility == show) return
+        val focused = button.isFocused
+        button.visibility = show
+        if (focused) playerView?.requestFocus()
+    }
+
+    private fun skipIntro() {
+        player?.seekTo(afterIntro ?: return)
+        playerView?.hideController()
+        updateIntro()
+    }
+
+    /** With the controls hidden, OK on the remote skips the intro; otherwise it belongs to the controls. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (ok && (skipping || (afterIntro != null && playerView?.isControllerFullyVisible == false))) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                skipping = true
+                skipIntro()
+            }
+            if (event.action == KeyEvent.ACTION_UP) skipping = false
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+    /** OK is still held down. */
+    private var skipping = false
 
     /** Stable key for resume positions that doesn't contain the account password. */
     private fun resumeKey(url: String): String {
@@ -264,6 +339,7 @@ class PlayerActivity : ComponentActivity() {
             saveWatching()
             exo.pause()
         }
+        intros.keep()
     }
 
     override fun onStart() {
@@ -279,8 +355,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        intros.stop()
         playerView?.player = null
         player?.release()
+        tap.release()
         player = null
     }
 }

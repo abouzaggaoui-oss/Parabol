@@ -200,4 +200,5 @@
     <string name="group_arabic">Arabisch</string>
     <string name="own_groups">Rustige zendergroepen</string>
     <string name="own_groups_hint">Alleen Nederlands, Sport, PPV en Arabisch (Marokko en Mekka), met elke zender één keer. Zet dit uit om alle groepen van je aanbieder te zien.</string>
+    <string name="skip_intro">Intro overslaan</string>
 </resources>
