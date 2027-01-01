@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Volgende versie
+## Nieuw in v2.19.0
 
 - **Intro overslaan**: bij series verschijnt tijdens de intro een knop; druk op OK om door te gaan na de intro. Parabol herkent de intro zelf aan het geluid, vanaf de derde aflevering die je van een serie kijkt. Dat gebeurt op je toestel, zonder internetdienst.
 
