@@ -1,5 +1,9 @@
 # Wijzigingen (Android)
 
+## Volgende versie
+
+- **Intro overslaan werkt beter**: meestal al bij de tweede aflevering die je van een serie kijkt, en ook als de intro pas na een lange recap begint. Parabol beluistert het geluid nu vooruit, zodat doorspoelen minder uitmaakt.
+
 ## Nieuw in v2.19.0
 
 - **Intro overslaan**: bij series verschijnt tijdens de intro een knop; druk op OK om door te gaan na de intro. Parabol herkent de intro zelf aan het geluid, vanaf de derde aflevering die je van een serie kijkt. Dat gebeurt op je toestel, zonder internetdienst.

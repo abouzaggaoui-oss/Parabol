@@ -3,7 +3,8 @@ package app.parabol.player
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
 
 /** What is known about the intros of the series, on this device. */
 class IntroStore(private val dir: File) {
@@ -47,110 +48,86 @@ class IntroStore(private val dir: File) {
 }
 
 /**
- * Finds the intro of a series by itself: it is the sound that two episodes have in common. So from
- * the third episode on, [position] tells where it ends. Used from the main thread; [background] runs the heavy work.
+ * Finds the intro of a series by itself: it is the sound that two episodes have in common. Sound
+ * comes in before it is played, so that often works out while the second episode plays already.
+ * Everything but [position] runs on the worker.
  */
-class IntroSkipper(
-    private val store: IntroStore,
-    private val background: (() -> Unit) -> Unit = { SoundTap.worker.execute(it) },
-    private val foreground: (() -> Unit) -> Unit
-) {
-    private class Episode(val series: String, val id: String) {
-        val sound = IntArray(LISTEN_SECONDS * SoundPrinter.PER_SECOND)
-        var last = -1
-        var known: IntroStore.Series? = null
-        var intro: LongRange? = null
-        var comparedAt = 0
-        var busy = false
+class IntroSkipper(private val store: IntroStore, private val worker: Executor = SoundTap.worker) {
+    class Episode(val series: String, val id: String)
+
+    private class Heard(val episode: Episode, var known: IntroStore.Series) {
+        val sound = IntArray(SoundTap.LISTEN_SECONDS * SoundPrinter.PER_SECOND)
+        var end = 0
+        var comparedTo = 0
+        @Volatile var intro: LongRange? = null
     }
 
-    private val heard = ConcurrentLinkedQueue<Long>()
-    private var episode: Episode? = null
+    @Volatile private var episodes: Map<String, Episode> = emptyMap()
+    private val heard = ConcurrentHashMap<String, Heard>()
 
-    /** From the worker: the sound at a tenth of a second. */
-    fun onPrint(index: Int, print: Int) { heard.add(index.toLong() shl 32 or (print.toLong() and 0xffffffffL)) }
+    /** What can be played, by link. */
+    fun expect(episodes: Map<String, Episode>) { this.episodes = episodes }
 
-    /** Another film or episode starts; [series] is null when it isn't an episode. */
-    fun start(series: String?, id: String?) {
-        stop()
-        heard.clear()
-        val next = if (series == null || id == null) null else Episode(series, id)
-        episode = next ?: return
-        background {
-            val known = store.load(next.series)
-            foreground { next.known = known }
+    fun knows(url: String) = url in episodes
+
+    /** The sound at a tenth of a second of an episode. */
+    fun onPrint(url: String, index: Int, print: Int) {
+        val episode = episodes[url] ?: return
+        val h = heard.getOrPut(url) { Heard(episode, store.load(episode.series)) }
+        if (index !in h.sound.indices) return
+        h.sound[index] = print
+        if (index + 1 < h.end) h.comparedTo = minOf(h.comparedTo, index) // gone back to a part that was skipped
+        h.end = index + 1
+        if (h.intro != null) return
+        for (intro in h.known.intros) {
+            val place = IntroMatch.locate(intro, h.sound, index) ?: continue
+            h.intro = (index - place) * STEP_MS..(index + intro.size - 1 - place) * STEP_MS
+            return
         }
+        if (h.end - h.comparedTo >= COMPARE_EVERY) compare(h)
     }
 
-    fun listensAt(positionMs: Long) = episode != null && positionMs < LISTEN_SECONDS * 1000L
+    private fun compare(h: Heard) {
+        // Far enough back for a whole intro that ends in the new part.
+        val from = maxOf(0, h.comparedTo - IntroMatch.LONGEST - COMPARE_EVERY)
+        h.comparedTo = h.end
+        val part = h.sound.copyOfRange(from, h.end)
+        val session = heard.values.filter { it !== h && it.episode.series == h.episode.series }
+            .map { it.episode.id to it.sound.copyOf(it.end) }
+        val others = (session + h.known.heard).filter { it.first != h.episode.id }.distinctBy { it.first }
+        val found = others.firstNotNullOfOrNull { IntroMatch.common(it.second, part) } ?: return
+        h.intro = (from + found.first) * STEP_MS..(from + found.last) * STEP_MS
+        val stored = store.load(h.episode.series)
+        h.known = IntroStore.Series((listOf(part.sliceArray(found)) + stored.intros).take(MAX_INTROS), stored.heard)
+        store.save(h.episode.series, h.known)
+        heard.values.forEach { if (it !== h && it.episode.series == h.episode.series) it.known = h.known }
+    }
 
-    /** Call a few times per second. Returns where to go on after the intro, while it is playing. */
-    fun position(nowMs: Long): Long? {
-        val e = episode ?: return null
-        while (true) {
-            val x = heard.poll() ?: break
-            val index = (x ushr 32).toInt()
-            // Just after a jump or at the next episode, old sound can still come in.
-            if (index !in e.sound.indices || index * STEP_MS !in nowMs - 5_000..nowMs + 15_000) continue
-            e.sound[index] = x.toInt()
-            e.last = index
-        }
-        val known = e.known ?: return null
-        if (e.intro == null && e.last >= 0) {
-            for (intro in known.intros) {
-                val place = IntroMatch.locate(intro, e.sound, e.last) ?: continue
-                e.intro = (e.last - place) * STEP_MS..(e.last + intro.size - 1 - place) * STEP_MS
-                break
-            }
-        }
-        if (e.intro == null && e.last - e.comparedAt >= COMPARE_EVERY && !e.busy) {
-            e.comparedAt = e.last
-            learn(e, false)
-        }
+    /** Where to go on after the intro, while it is playing. */
+    fun position(url: String, nowMs: Long): Long? {
+        val intro = heard[url]?.intro ?: return null
         // With hardly anything left to skip, the button would only flash by.
-        return e.intro?.let { if (nowMs >= it.first && nowMs < it.last - 2_000) it.last else null }
+        return if (nowMs >= intro.first && nowMs < intro.last - 2_000) intro.last else null
     }
 
     /** Keeps what was heard for the next episodes. */
-    fun keep() { episode?.let { learn(it, true) } }
-
-    fun stop() {
-        keep()
-        episode = null
-    }
-
-    private fun learn(e: Episode, ended: Boolean) {
-        val sound = e.sound.copyOf()
-        val found = e.intro != null
-        e.busy = true
-        background {
-            // Read again: the previous episode may have been saved after this one started.
-            var known = store.load(e.series)
-            val end = sound.indexOfLast { it != 0 }
-            val fresh = if (found) null else known.heard.filter { it.first != e.id }.firstNotNullOfOrNull { (_, other) ->
-                IntroMatch.common(other, sound.copyOf(end + 1))
-            }
-            if (fresh != null) known = IntroStore.Series((listOf(sound.sliceArray(fresh)) + known.intros).take(MAX_INTROS), known.heard)
-            val before = known.heard.firstOrNull { it.first == e.id }?.second
-            val enough = sound.count { it != 0 }
-            val keep = ended && enough >= ENOUGH && enough > (before?.count { it != 0 } ?: 0)
-            if (keep) known = IntroStore.Series(known.intros, (listOf(e.id to sound.copyOf(end + 1)) + known.heard.filter { it.first != e.id }).take(MAX_HEARD))
-            if (keep || fresh != null) store.save(e.series, known)
-            foreground {
-                e.busy = false
-                e.known = known
-                if (fresh != null) e.intro = fresh.first * STEP_MS..fresh.last * STEP_MS
-            }
+    fun keep() = worker.execute {
+        for (h in heard.values) {
+            val known = store.load(h.episode.series)
+            val before = known.heard.firstOrNull { it.first == h.episode.id }?.second?.count { it != 0 } ?: 0
+            val now = h.sound.count { it != 0 }
+            if (now < ENOUGH || now <= before) continue
+            val end = h.sound.indexOfLast { it != 0 } + 1
+            val others = known.heard.filter { it.first != h.episode.id }
+            store.save(h.episode.series, IntroStore.Series(known.intros, (listOf(h.episode.id to h.sound.copyOf(end)) + others).take(MAX_HEARD)))
         }
     }
 
     companion object {
         private const val STEP_MS = 1000L / SoundPrinter.PER_SECOND
-        /** Intros come in the first ten minutes or so, sometimes after a long opening scene. */
-        private const val LISTEN_SECONDS = 12 * 60
-        private const val COMPARE_EVERY = 60 * SoundPrinter.PER_SECOND
-        private const val ENOUGH = 60 * SoundPrinter.PER_SECOND
+        private const val COMPARE_EVERY = 5 * SoundPrinter.PER_SECOND
+        private const val ENOUGH = 40 * SoundPrinter.PER_SECOND
         private const val MAX_INTROS = 3
-        private const val MAX_HEARD = 2
+        private const val MAX_HEARD = 3
     }
 }

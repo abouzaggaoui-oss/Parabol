@@ -27,7 +27,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 import java.util.Random
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.sin
 
 class IntroTest {
@@ -86,46 +85,60 @@ class IntroTest {
         assertNull(IntroMatch.common(other, jumped))
     }
 
-    /** Watches an episode; returns when the button showed and where it went. */
-    private fun watch(skipper: IntroSkipper, id: String, sound: FloatArray): Triple<Double, Double, Long>? {
-        skipper.start("p1-7", id)
-        var first = -1.0; var last = 0.0; var to = 0L
+    /** Loads an episode; returns the intro as far as it was found, and how much was loaded by then. */
+    private fun load(store: IntroStore, id: String, sound: FloatArray, skip: IntRange = IntRange.EMPTY): Triple<Double, Double, Double>? {
+        val skipper = IntroSkipper(store) { it.run() }
+        skipper.expect(mapOf("x" to IntroSkipper.Episode("p1-7", id)))
+        var found: Triple<Double, Double, Double>? = null
         prints(sound) { i, p ->
-            skipper.onPrint(i, p)
-            if (i % 3 == 0) skipper.position(i * 100L)?.let { to = it; last = i / 10.0; if (first < 0) first = last }
+            if (i / 10 in skip) return@prints
+            skipper.onPrint("x", i, p)
+            if (found == null) {
+                val inside = (0..i + 1000).firstOrNull { skipper.position("x", it * 100L) != null }
+                if (inside != null) found = Triple(inside / 10.0, skipper.position("x", inside * 100L)!! / 1000.0, i / 10.0)
+            }
         }
-        skipper.stop()
-        return if (first < 0) null else Triple(first, last, to)
+        skipper.keep()
+        return found
     }
 
-    @Test fun offersToSkipFromTheThirdEpisode() {
+    @Test fun knowsTheIntroDuringTheSecondEpisode() {
         val store = IntroStore(folder.root)
-        fun skipper() = IntroSkipper(store, { it() }) { it() }
         val intro = sound(40.0, 1)
-        assertNull(watch(skipper(), "1", episode(5.0, intro, 10)))
-        val second = watch(skipper(), "2", episode(0.0, intro, 20))
-        assertTrue("only known afterwards: $second", second == null)
-        val third = watch(skipper(), "3", episode(70.25, intro, 30))
-        assertNotNull(third)
-        assertTrue("soon after it starts: $third", third!!.first in 73.0..76.5)
-        assertTrue("until just before it ends: $third", third.second in 106.0..109.0)
-        assertTrue("just after the intro: $third", abs(third.third - 110_250) < 700)
-        assertNull("another series", IntroSkipper(store, { it() }) { it() }.let { it.start("p1-8", "3"); it.position(80_000) })
-        // A new intro in the next season is learned as well.
+        assertNull(load(store, "1", episode(5.0, intro, 10)))
+        val second = load(store, "2", episode(60.0, intro, 20))!!
+        assertEquals(60.0, second.first, 1.0)
+        assertEquals(100.0, second.second, 0.7)
+        assertTrue("before the last sound of the intro is played, as that is loaded ahead: $second", second.third < 110)
+        val third = load(store, "3", episode(70.25, intro, 30))!!
+        assertEquals(70.25, third.first, 1.0)
+        assertEquals(110.25, third.second, 0.7)
+        assertTrue("now right at the start: $third", third.third in 73.0..76.5)
+        // A new intro in the next season is learned as well, and the old one stays.
         val other = sound(25.0, 2)
-        assertNull(watch(skipper(), "4", episode(10.0, other, 40)))
-        watch(skipper(), "5", episode(30.0, other, 50))
-        assertNotNull(watch(skipper(), "6", episode(20.0, other, 60)))
-        assertNotNull("the old one is still known", watch(skipper(), "7", episode(20.0, intro, 70)))
+        assertNull(load(store, "4", episode(10.0, other, 40)))
+        assertEquals(55.0, load(store, "5", episode(30.0, other, 50))!!.second, 0.7)
+        assertNotNull(load(store, "6", episode(20.0, intro, 60)))
         store.deleteAccount("p1")
         assertEquals(0, folder.root.listFiles()!!.size)
     }
 
-    @Test fun noButtonForMovies() {
-        val skipper = IntroSkipper(IntroStore(folder.root), { it() }) { it() }
-        skipper.start(null, null)
-        assertEquals(false, skipper.listensAt(0))
-        assertNull(skipper.position(1000))
+    /** As reported: four minutes of recap, and the intro only after five minutes. */
+    @Test fun afterALongRecap() {
+        val store = IntroStore(folder.root)
+        val intro = sound(60.0, 1)
+        assertNull(load(store, "1", episode(20.0, intro, 10)))
+        val second = load(store, "2", episode(300.0, intro, 20), skip = 30..200)!! // jumped through the recap
+        assertEquals(300.0, second.first, 1.0)
+        assertEquals(360.0, second.second, 0.7)
+        assertEquals(375.0, load(store, "3", episode(315.0, intro, 30))!!.second, 0.7)
+    }
+
+    @Test fun noButtonForOtherThings() {
+        val skipper = IntroSkipper(IntroStore(folder.root)) { it.run() }
+        skipper.onPrint("film", 1, 5)
+        assertEquals(false, skipper.knows("film"))
+        assertNull(skipper.position("film", 1000))
     }
 }
 
@@ -152,9 +165,12 @@ class IntroButtonTest {
 
         // As if the intro of this episode was recognised from 0:00 to 0:40.
         val skipper = PlayerActivity::class.java.getDeclaredMethod("getIntros").apply { isAccessible = true }.invoke(activity)
-        val episode = skipper.javaClass.getDeclaredField("episode").apply { isAccessible = true }.get(skipper)
-        episode.javaClass.getDeclaredField("intro").apply { isAccessible = true }.set(episode, 0L..40_000L)
-        episode.javaClass.getDeclaredField("known").apply { isAccessible = true }.set(episode, IntroStore.Series())
+        skipper as IntroSkipper
+        val url = PlayerQueue.items[0].url
+        assertTrue(skipper.knows(url))
+        skipper.onPrint(url, 0, 5)
+        val heard = (skipper.javaClass.getDeclaredField("heard").apply { isAccessible = true }.get(skipper) as Map<*, *>)[url]!!
+        heard.javaClass.getDeclaredField("intro").apply { isAccessible = true }.set(heard, 0L..40_000L)
         view.hideController()
         idle()
         assertTrue(button.isShown)
