@@ -1,5 +1,9 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.19.0
+
+- **Intro overslaan**: bij series verschijnt tijdens de intro een knop; druk op OK om door te gaan na de intro. Parabol herkent de intro zelf aan het geluid, vanaf de derde aflevering die je van een serie kijkt. Dat gebeurt op je toestel, zonder internetdienst.
+
 ## Nieuw in v2.18.0
 
 - **Sneller starten**: Home staat er meteen zoals je hem achterliet; Parabol leest de lijsten daarna rustig in. De dagelijkse verversing van films en series wacht tot de app is opgestart en je niets kijkt. De app zelf is ruim de helft kleiner.

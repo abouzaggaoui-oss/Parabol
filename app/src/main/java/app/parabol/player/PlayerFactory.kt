@@ -29,7 +29,8 @@ object PlayerFactory {
     /** This device refused its normal audio output, so players start with plain stereo right away. */
     internal var stereoOnly = false
 
-    fun create(context: Context): ExoPlayer {
+    /** [tap] hears the sound that is played. */
+    fun create(context: Context, tap: SoundTap? = null): ExoPlayer {
         // Many Xtream panels redirect http -> https (load balancers/CDNs). ExoPlayer does NOT
         // follow cross-protocol redirects by default, which made such streams silently fail.
         // Some providers also reject ExoPlayer's default user agent.
@@ -46,7 +47,7 @@ object PlayerFactory {
         // the device can't. Decoder fallback tries another (e.g. software) video decoder when the
         // first one fails to start.
         val output = AudioOutput(stereoOnly)
-        val renderers = RenderersWithStereo(context, output)
+        val renderers = RenderersWithStereo(context, output, tap)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
 
@@ -91,7 +92,7 @@ object PlayerFactory {
     }
 
     /** Adds every audio renderer a second time, with an output that only gets decoded stereo. */
-    private class RenderersWithStereo(context: Context, private val output: AudioOutput) : DefaultRenderersFactory(context) {
+    private class RenderersWithStereo(context: Context, private val output: AudioOutput, private val tap: SoundTap?) : DefaultRenderersFactory(context) {
         override fun buildAudioRenderers(
             context: Context,
             extensionRendererMode: Int,
@@ -109,7 +110,7 @@ object PlayerFactory {
             for (sink in sinks) {
                 super.buildAudioRenderers(
                     context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-                    sink, eventHandler, eventListener, out
+                    tap?.on(sink) ?: sink, eventHandler, eventListener, out
                 )
             }
         }

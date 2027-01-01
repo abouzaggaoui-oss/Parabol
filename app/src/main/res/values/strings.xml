@@ -200,4 +200,5 @@
     <string name="group_arabic">Arabic</string>
     <string name="own_groups">Calm channel groups</string>
     <string name="own_groups_hint">Only Dutch, Sports, PPV and Arabic (Morocco and Mecca), with every channel listed once. Switch off to see all groups of your provider.</string>
+    <string name="skip_intro">Skip intro</string>
 </resources>
