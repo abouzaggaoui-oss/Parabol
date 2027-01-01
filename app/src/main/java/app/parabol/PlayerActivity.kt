@@ -56,8 +56,7 @@ class PlayerActivity : ComponentActivity() {
     private var introButton: TextView? = null
     /** Where "Skip intro" goes; null while the button is hidden. */
     private var afterIntro: Long? = null
-    private val intros by lazy { IntroSkipper(IntroStore.of(this)) { runOnUiThread(it) } }
-    private val tap by lazy { SoundTap(intros::onPrint) }
+    private val intros by lazy { IntroSkipper(IntroStore.of(this)) }
     private val retry = PlaybackRetry()
 
     private val store by lazy { Store(this) }
@@ -81,7 +80,11 @@ class PlayerActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        val exo = PlayerFactory.create(this, tap)
+        intros.expect(queue.mapNotNull { item ->
+            val w = item.watching?.takeIf { it.isSeries }
+            w?.episodeId?.let { item.url to IntroSkipper.Episode("${store.activeProfileId}-${w.id}", it) }
+        }.toMap())
+        val exo = PlayerFactory.create(this, SoundTap(intros::knows, intros::onPrint))
         player = exo
         val subtitles = SubtitleChoice.of(store.subtitles)
         subtitles.applyTo(exo)
@@ -121,7 +124,8 @@ class PlayerActivity : ComponentActivity() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 subtitlesChecked = false
                 titleView?.text = mediaItem?.mediaMetadata?.title ?: ""
-                listenForIntro(exo.currentMediaItemIndex)
+                intros.keep()
+                updateIntro()
             }
 
             override fun onPositionDiscontinuity(
@@ -234,7 +238,6 @@ class PlayerActivity : ComponentActivity() {
             )
         }
         setContentView(root)
-        listenForIntro(startIndex)
         lifecycleScope.launch {
             while (true) {
                 updateIntro()
@@ -243,16 +246,9 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun listenForIntro(index: Int) {
-        val item = PlayerQueue.items.getOrNull(index)?.watching?.takeIf { it.isSeries }
-        intros.start(item?.let { "${store.activeProfileId}-${it.id}" }, item?.episodeId)
-        updateIntro()
-    }
-
     private fun updateIntro() {
-        val now = player?.currentPosition ?: return
-        tap.listening = intros.listensAt(now)
-        afterIntro = intros.position(now)
+        val exo = player ?: return
+        afterIntro = PlayerQueue.items.getOrNull(exo.currentMediaItemIndex)?.let { intros.position(it.url, exo.currentPosition) }
         val button = introButton ?: return
         val show = if (afterIntro != null) View.VISIBLE else View.GONE
         if (button.visibility == show) return
@@ -355,10 +351,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        intros.stop()
         playerView?.player = null
         player?.release()
-        tap.release()
         player = null
     }
 }

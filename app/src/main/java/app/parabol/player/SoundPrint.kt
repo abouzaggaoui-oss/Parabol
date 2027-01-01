@@ -123,7 +123,7 @@ object IntroMatch {
     /** Shorter is a jingle or the logo of the maker. */
     private const val SHORTEST = 12 * SECOND
     /** Longer is the same episode once more. */
-    private const val LONGEST = 180 * SECOND
+    const val LONGEST = 180 * SECOND
     private const val WINDOW = 3 * SECOND
     private const val AFTER = 3 * SECOND
     private const val HEARD = 4 * SECOND

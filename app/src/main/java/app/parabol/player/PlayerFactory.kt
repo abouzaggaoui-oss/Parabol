@@ -29,7 +29,7 @@ object PlayerFactory {
     /** This device refused its normal audio output, so players start with plain stereo right away. */
     internal var stereoOnly = false
 
-    /** [tap] hears the sound that is played. */
+    /** [tap] hears the sound of what is downloaded. */
     fun create(context: Context, tap: SoundTap? = null): ExoPlayer {
         // Many Xtream panels redirect http -> https (load balancers/CDNs). ExoPlayer does NOT
         // follow cross-protocol redirects by default, which made such streams silently fail.
@@ -47,12 +47,12 @@ object PlayerFactory {
         // the device can't. Decoder fallback tries another (e.g. software) video decoder when the
         // first one fails to start.
         val output = AudioOutput(stereoOnly)
-        val renderers = RenderersWithStereo(context, output, tap)
+        val renderers = RenderersWithStereo(context, output)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
 
         return ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(if (tap == null) DefaultMediaSourceFactory(dataSourceFactory) else DefaultMediaSourceFactory(dataSourceFactory, tap.extractors))
             .build()
             .also { outputs[it] = output }
     }
@@ -92,7 +92,7 @@ object PlayerFactory {
     }
 
     /** Adds every audio renderer a second time, with an output that only gets decoded stereo. */
-    private class RenderersWithStereo(context: Context, private val output: AudioOutput, private val tap: SoundTap?) : DefaultRenderersFactory(context) {
+    private class RenderersWithStereo(context: Context, private val output: AudioOutput) : DefaultRenderersFactory(context) {
         override fun buildAudioRenderers(
             context: Context,
             extensionRendererMode: Int,
@@ -110,7 +110,7 @@ object PlayerFactory {
             for (sink in sinks) {
                 super.buildAudioRenderers(
                     context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-                    tap?.on(sink) ?: sink, eventHandler, eventListener, out
+                    sink, eventHandler, eventListener, out
                 )
             }
         }
