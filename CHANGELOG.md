@@ -1,6 +1,6 @@
 # Wijzigingen (Android)
 
-## Volgende versie
+## Nieuw in v2.20.1
 
 - **Intro overslaan met de afstandsbediening**: de knop is meteen geselecteerd en kleurt dan oranje. OK slaat de intro nu ook over als je eerst op een pijltje drukte; eerder ging OK dan naar pauze.
 
