@@ -1,5 +1,9 @@
 # Wijzigingen (Android)
 
+## Nieuw in v2.20.1
+
+- **Intro overslaan met de afstandsbediening**: de knop is meteen geselecteerd en kleurt dan oranje. OK slaat de intro nu ook over als je eerst op een pijltje drukte; eerder ging OK dan naar pauze.
+
 ## Nieuw in v2.20.0
 
 - **Intro overslaan werkt beter**: meestal al bij de tweede aflevering die je van een serie kijkt, en ook als de intro pas na een lange recap begint. Parabol beluistert het geluid nu vooruit, zodat doorspoelen minder uitmaakt.
