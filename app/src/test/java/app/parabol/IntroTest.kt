@@ -2,6 +2,7 @@ package app.parabol
 
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import app.parabol.data.Watching
 import app.parabol.player.IntroMatch
@@ -185,6 +186,49 @@ class IntroButtonTest {
         ok(KeyEvent.ACTION_DOWN); ok(KeyEvent.ACTION_UP)
         idle()
         assertTrue("afterwards OK is for the controls again", view.isControllerFullyVisible)
+
+        // Reported: after an arrow the controls were open and OK paused instead of skipping.
+        val player = view.player!!
+        fun key(code: Int) { listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { activity.dispatchKeyEvent(KeyEvent(it, code)) }; idle() }
+        for (arrow in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            player.seekTo(5_000)
+            view.hideController()
+            idle()
+            assertTrue(button.isFocused)
+            key(arrow)
+            assertTrue(view.isControllerFullyVisible)
+            assertTrue("still selected with the controls open", button.isFocused)
+            activity.window.decorView.captureRoboImage("build/tvscale/player-intro-controls.png")
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(40_000L, player.currentPosition)
+            assertTrue("not paused", player.playWhenReady)
+        }
+
+        // The controls themselves can still be reached, and the button again from there.
+        player.seekTo(5_000)
+        idle()
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        var focus: View = button.focusSearch(View.FOCUS_LEFT)
+        assertTrue(focus !== button && focus.requestFocus())
+        idle()
+        assertFalse(button.isFocused)
+        repeat(4) { if (focus !== button) focus = focus.focusSearch(View.FOCUS_RIGHT) ?: focus }
+        assertTrue(focus === button)
+
+        // And by touch, with the controls open or not.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        for (controls in listOf(false, true)) {
+            player.seekTo(5_000)
+            if (controls) view.showController() else view.hideController()
+            idle()
+            val at = IntArray(2).also { button.getLocationInWindow(it) }
+            val now = android.os.SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                activity.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 50, action, at[0] + button.width / 2f, at[1] + button.height / 2f, 0))
+            }
+            idle()
+            assertEquals(40_000L, player.currentPosition)
+        }
         controller.pause().stop().destroy()
     }
 }

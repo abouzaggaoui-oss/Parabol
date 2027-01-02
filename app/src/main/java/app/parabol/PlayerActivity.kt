@@ -28,6 +28,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TimeBar
 import app.parabol.data.ContinueWatching
 import app.parabol.data.Store
 import app.parabol.player.IntroSkipper
@@ -216,6 +217,8 @@ class PlayerActivity : ComponentActivity() {
         view.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 topBar.visibility = if (visibility == View.VISIBLE) View.VISIBLE else View.GONE
+                // The controls take the focus when they open; while there is an intro, OK stays for skipping it.
+                if (visibility == View.VISIBLE) introButton?.post { focusIntro() }
             }
         )
 
@@ -226,6 +229,9 @@ class PlayerActivity : ComponentActivity() {
             textSize = 16f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply { setColor(Color.parseColor("#F4F2EE")); cornerRadius = 28 * dp }
+            setOnFocusChangeListener { _, focused ->
+                (background as GradientDrawable).setColor(if (focused) ACCENT else Color.parseColor("#F4F2EE"))
+            }
             setPadding((24 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
             isFocusable = true
             visibility = View.GONE
@@ -254,7 +260,13 @@ class PlayerActivity : ComponentActivity() {
         if (button.visibility == show) return
         val focused = button.isFocused
         button.visibility = show
-        if (focused) playerView?.requestFocus()
+        if (afterIntro != null) focusIntro() else if (focused) playerView?.requestFocus()
+    }
+
+    /** With a remote the button is selected right away; someone who is winding keeps the focus there. */
+    private fun focusIntro() {
+        val button = introButton ?: return
+        if (button.visibility == View.VISIBLE && currentFocus !is TimeBar) button.requestFocus()
     }
 
     private fun skipIntro() {
@@ -263,15 +275,24 @@ class PlayerActivity : ComponentActivity() {
         updateIntro()
     }
 
-    /** With the controls hidden, OK on the remote skips the intro; otherwise it belongs to the controls. */
+    /**
+     * OK on the remote skips the intro when the button is selected, or when nothing is as the controls
+     * are hidden. The button isn't part of the player, so the arrows open the controls here.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
-        if (ok && (skipping || (afterIntro != null && playerView?.isControllerFullyVisible == false))) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+        val hidden = playerView?.isControllerFullyVisible == false
+        val selected = introButton?.isFocused == true
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (event.keyCode in OK && (skipping || (afterIntro != null && (hidden || selected)))) {
+            if (down && event.repeatCount == 0) {
                 skipping = true
                 skipIntro()
             }
-            if (event.action == KeyEvent.ACTION_UP) skipping = false
+            if (!down) skipping = false
+            return true
+        }
+        if (selected && hidden && event.keyCode in ARROWS) {
+            if (down) playerView?.showController()
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -354,5 +375,11 @@ class PlayerActivity : ComponentActivity() {
         playerView?.player = null
         player?.release()
         player = null
+    }
+
+    private companion object {
+        val ACCENT = Color.parseColor("#FF6E40")
+        val ARROWS = KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+        val OK = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     }
 }
